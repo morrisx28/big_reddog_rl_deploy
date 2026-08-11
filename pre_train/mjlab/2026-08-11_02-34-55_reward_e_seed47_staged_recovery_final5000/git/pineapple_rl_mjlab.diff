@@ -1,0 +1,2608 @@
+--- git commit ---
+8f6243d0cce690ab4a5a341bad17e8e5e3b473e4
+
+
+--- git status ---
+On branch main
+Your branch is up to date with 'origin/main'.
+
+Changes not staged for commit:
+  (use "git add <file>..." to update what will be committed)
+  (use "git restore <file>..." to discard changes in working directory)
+	modified:   README.md
+	modified:   docs/source/changelog.rst
+	modified:   scripts/sim2sim/README.md
+	modified:   scripts/sim2sim/headless_sim_log.py
+	modified:   scripts/sim2sim/mujoco_rl.py
+	modified:   src/mjlab/asset_zoo/robots/__init__.py
+	modified:   src/mjlab/asset_zoo/robots/unitree_go1/__init__.py
+	modified:   src/mjlab/asset_zoo/robots/unitree_go1/go1_constants.py
+	modified:   src/mjlab/asset_zoo/robots/unitree_go1/xmls/go1.xml
+	modified:   src/mjlab/envs/mdp/metrics.py
+	modified:   src/mjlab/rl/exporter_utils.py
+	modified:   src/mjlab/tasks/velocity/mdp/curriculums.py
+	modified:   src/mjlab/tasks/velocity/mdp/rewards.py
+	modified:   src/mjlab/tasks/velocity/rl/runner.py
+	modified:   tests/test_asset_zoo.py
+	modified:   tests/test_envs_curriculums.py
+	modified:   tests/test_go1_constants.py
+	modified:   tests/test_rl_exporter.py
+	modified:   tests/test_velocity_rewards.py
+	modified:   tests/test_velocity_task.py
+
+Untracked files:
+  (use "git add <file>..." to include in what will be committed)
+	reports/
+	scripts/benchmarks/big_reddog_plus_experiments.py
+	scripts/benchmarks/evaluate_big_reddog_plus.py
+	scripts/sim2sim/config/big_reddog_plus.yaml
+	scripts/sim2sim/config/little_white.yaml
+	scripts/sim2sim/config/unitree_go1_rough.yaml
+	src/mjlab/asset_zoo/robots/big_reddog_plus/
+	src/mjlab/asset_zoo/robots/little_white/
+	src/mjlab/asset_zoo/robots/unitree_go1/xmls/sim2sim/
+	src/mjlab/tasks/velocity/config/big_reddog_plus/
+	src/mjlab/tasks/velocity/config/little_white/
+	tests/test_action_metrics.py
+	tests/test_big_reddog_plus_constants.py
+	tests/test_little_white_constants.py
+	tests/test_sim2sim_action_clip.py
+
+no changes added to commit (use "git add" and/or "git commit -a") 
+
+
+--- git diff ---
+diff --git a/README.md b/README.md
+index e5bc070..7512897 100644
+--- a/README.md
++++ b/README.md
+@@ -47,6 +47,36 @@ Train the Pineapple V2 to follow velocity commands on flat terrain:
+ uv run train Mjlab-Velocity-Flat-Pineapple-V2-1 --env.scene.num-envs 4096
+ ```
+ 
++Train the BigRedDog Plus quadruped using the settings ported from the sibling
++`amp_isaaclab` project:
++
++```bash
++uv run train Mjlab-Velocity-Flat-BigRedDog-Plus --env.scene.num-envs 4096
++```
++
++The BigRedDog reward ablation helper trains profiles A-E with explicit seeds and
++can summarize every TensorBoard run with comparable final-window metrics:
++
++```bash
++uv run scripts/benchmarks/big_reddog_plus_experiments.py train \
++  --profile e --seed 42 --iterations 1500
++uv run scripts/benchmarks/big_reddog_plus_experiments.py analyze
++```
++
++Run the controlled randomized friction sweep on selected checkpoints. All three
++friction levels retain mass, PD-gain, action-delay, and push perturbations:
++
++```bash
++uv run scripts/benchmarks/evaluate_big_reddog_plus.py \
++  --checkpoint logs/rsl_rl/big_reddog_plus_velocity/<run>/model_4999.pt
++```
++
++Train the CSL Little White quadruped with the Go1 flat-velocity task settings:
++
++```bash
++uv run train Mjlab-Velocity-Flat-Little-White --env.scene.num-envs 4096
++```
++
+ A stepping variant is also available:
+ 
+ ```bash
+diff --git a/docs/source/changelog.rst b/docs/source/changelog.rst
+index ac974e8..8afeb52 100644
+--- a/docs/source/changelog.rst
++++ b/docs/source/changelog.rst
+@@ -8,6 +8,36 @@ Upcoming version (not yet released)
+ Added
+ ^^^^^
+ 
++- Added standalone MuJoCo sim2sim evaluation for
++  ``Mjlab-Velocity-Flat-Little-White`` through the shared ``mujoco_rl.py``
++  runner. The config matches its 50 Hz policy rate, 25/0.5 software PD gains,
++  10 Nm effort limit, observation history, joint order, command ranges, and
++  flat-task solver settings. Run it with ``--robot little-white --latest``.
++- Added the CSL Little White robot asset and
++  ``Mjlab-Velocity-Flat-Little-White`` training task. Its standalone config
++  explicitly defines settings matching the Unitree Go1 flat task's rewards,
++  commands, randomization, simulation, and PPO setup without importing the Go1
++  robot config, while preserving Little White's MJCF dynamics, AMP joint/action
++  order, delayed PD control, initial pose, and observation-noise magnitudes.
++
++- Added standalone MuJoCo sim2sim evaluation for
++  ``Mjlab-Velocity-Rough-Unitree-Go1``. The scene reproduces Go1's native
++  position actuators, armatures, torque limits, and rough-contact parameters;
++  the runner reconstructs its 235-value actor observation, including the
++  IMU-local linear velocity and yaw-aligned 187-point terrain scan. Run it with
++  ``--robot go1-rough --latest`` and select a terrain with ``--level`` and
++  ``--spawn``.
++- Added the BigRedDog Plus robot asset and the
++  ``Mjlab-Velocity-Flat-BigRedDog-Plus`` training task. Its initial pose,
++  delayed PD controller, command ranges, reward weights, observation history,
++  domain randomization, and PPO hyperparameters are adapted from the sibling
++  ``amp_isaaclab`` configuration, without the AMP-only discriminator and motion
++  dataset components.
++- Added standalone MuJoCo sim2sim evaluation for
++  ``Mjlab-Velocity-Flat-BigRedDog-Plus``. The new scene supplies the 12 torque
++  actuators and policy sensors, while the runner reconstructs the exported
++  policy's 225-value, five-frame observation history and accepts the task's
++  ``command`` observation term. Run it with ``--robot bigreddog-plus --latest``.
+ - The sim2sim harness's ``terrain`` block accepts ``level`` (with an optional
+   ``num_levels``, default 10) in place of ``difficulty``, converting it as
+   ``level / (num_levels - 1)``, and a matching ``--level`` flag overrides it.
+@@ -277,6 +307,38 @@ Added
+ Changed
+ ^^^^^^^
+ 
++- Added staged B--E reward-ablation profiles for
++  ``Mjlab-Velocity-Flat-BigRedDog-Plus``. The phase-free candidates use bounded
++  action smoothness, peak normal and tangential touchdown costs across every
++  physics substep, and 0.5 s versus BigRedDog-sized 0.35 s air-time targets.
++  Profile E is the new default: it restores the best historical tracking
++  weights, delays full regularization until tracking has formed, and adds a
++  light continuous high-friction tangential-force cost. Follow-up high-friction
++  evaluation also adds a cached pre-touchdown foot-velocity cost, a 15-degree
++  free-margin tilt barrier, and a staged push curriculum. Pushes remain at the
++  original 0.5 m/s while locomotion forms, then rise to 0.6 and 0.75 m/s; this
++  halved the mean 1.5-friction fall rate in the 1250-iteration validation while
++  avoiding the stationary local optimum caused by hard disturbances from
++  iteration zero.
++- BigRedDog Plus now uses a Beta policy distribution whose samples and
++  deterministic outputs are inherently bounded to ``[-1, 1]``. The previous
++  clipped Gaussian could drift to raw magnitudes around 29 while 99.97% of its
++  actions collapsed onto the same bounds. PPO and sim2sim clipping remain as a
++  safety fallback; new velocity ONNX exports record the limit as metadata.
++- Added physically consistent per-link mass randomization to
++  ``Mjlab-Velocity-Flat-BigRedDog-Plus``. Every non-base hip, thigh, calf, and
++  foot link independently samples a 0.8--1.2 mass and inertia scale, while the
++  existing additive payload event remains exclusive to ``base_link``.
++- Changed ``Mjlab-Velocity-Flat-Little-White`` to omit base linear velocity
++  from the actor and use five frames of 45 observations. The flattened policy
++  input is 225 values; linear velocity remains available only to the critic.
++- Reworked ``Mjlab-Velocity-Flat-BigRedDog-Plus`` around the phase-free
++  ANYmal-D flat-ground reward balance. Stronger upright, vertical-velocity,
++  torque, joint-velocity, action-rate, and action-acceleration costs replace the
++  AMP residual weights that had lost their motion discriminator. Foot air time
++  is now scored once at touchdown, making short chattering steps negative,
++  while landing impact and non-foot ground-contact penalties discourage leg
++  shaking and collapse without prescribing a fixed gait phase.
+ - The sim2sim harness derives its observation terms from the policy's
+   ``observation_names`` metadata, so ``enable_height_command`` no longer does
+   anything in a sim2sim config and has been dropped from the Pineapple ones. A
+@@ -370,6 +432,18 @@ Changed
+ Fixed
+ ^^^^^
+ 
++- Fixed ``Mjlab-Velocity-Flat-BigRedDog-Plus`` becoming prone to flipping on
++  high-friction real surfaces. Training now samples foot friction through 1.5,
++  preserves contact forces across the four physics substeps, and more strongly
++  damps base roll/pitch angular velocity.
++- Fixed the standalone sim2sim loop reading pre-integration ``sensordata`` for
++  both PD feedback and actor observations, delaying the first policy action by
++  one control period, and inheriting the XML's Euler/default solver options
++  instead of the task's MuJoCo settings. It now refreshes sensor state after
++  every physics step, infers once from the reset observation before stepping,
++  and applies the configured integrator/contact solver parameters. Velocity
++  command diamond limiting is now task-selectable and disabled for BigRedDog
++  Plus and Go1, whose training commands are independently bounded.
+ - Fixed ``scripts/sim2real/mjlab_deploy.py`` assembling the observation in a
+   hardcoded term order, which silently scrambled the CTBC policy's input. That
+   actor splits the last action into ``actions_leg`` (6) and ``actions_wheel``
+diff --git a/scripts/sim2sim/README.md b/scripts/sim2sim/README.md
+index 5a6a132..94fc880 100644
+--- a/scripts/sim2sim/README.md
++++ b/scripts/sim2sim/README.md
+@@ -18,17 +18,22 @@ generated-terrain scene below, which is behind a lazy import.
+ - **ONNX metadata** (embedded by mjlab on export): joint order, default joint
+   angles, leg action scale. The script cross-checks the metadata joint order
+   against the MuJoCo model.
+-- **YAML** (`config/pineapple_v2.yaml`): PD gains (kp/kd) and the wheel action
+-  scale — these are not in the MJCF or the ONNX, because for `DcMotor` actuators
+-  mjlab applies the gains in software. Legs vs. wheels are told apart by `kp > 0`
+-  vs. `kp == 0`. The file also holds the simulation parameters, the observation
+-  scales (mjlab does not export these), and teleop limits.
++- **YAML** (`config/*.yaml`): actuator mode, PD gains (kp/kd), and, for wheeled
++  robots, the wheel action scale. Position-controlled joints vs. wheels are
++  told apart by `kp > 0` vs. `kp == 0`. The file also holds the simulation
++  parameters, observation scales, history length, and teleop limits. Go1 uses
++  native MuJoCo position actuators; the Pineapple and BigRedDog scenes retain
++  their software torque-PD path.
+ 
+ ## Assets
+ 
+-The MuJoCo scene is in the asset zoo and shares meshes with the training asset:
++The MuJoCo scenes are in the asset zoo and share meshes with the training
++assets:
+ 
+     src/mjlab/asset_zoo/robots/pineapple_v2/xmls/sim2sim/scene.xml
++    src/mjlab/asset_zoo/robots/big_reddog_plus/xmls/sim2sim/scene.xml
++    src/mjlab/asset_zoo/robots/little_white/xmls/sim2sim/scene.xml
++    src/mjlab/asset_zoo/robots/unitree_go1/xmls/sim2sim/scene.xml
+ 
+ Unlike the training XML, it carries the `<actuator>`, full `<sensor>` and
+ `<keyframe>` blocks this harness needs.
+@@ -38,11 +43,24 @@ Unlike the training XML, it carries the `<actuator>`, full `<sensor>` and
+ `--robot` picks the robot/task, and with it the default config file and the
+ training experiment `--latest` pulls the newest policy from:
+ 
+-    uv run python scripts/sim2sim/mujoco_rl.py --robot v3-terrain --latest
++    uv run scripts/sim2sim/mujoco_rl.py --robot v3-terrain --latest
+ 
+-Choices are `v2`, `v3-flat`, `v3-stepping` and `v3-terrain`. Without `--latest`
+-the policy comes from the config's `policy_path` (absolute, or relative to the
+-repo root); `--config <path>` overrides the config file outright.
++For BigRedDog Plus flat velocity tracking, run:
++
++    uv run scripts/sim2sim/mujoco_rl.py --robot bigreddog-plus --latest
++
++For CSL Little White flat velocity tracking, run:
++
++    uv run scripts/sim2sim/mujoco_rl.py --robot little-white --latest
++
++For Unitree Go1 rough-terrain velocity tracking, run:
++
++    uv run scripts/sim2sim/mujoco_rl.py --robot go1-rough --latest
++
++Choices are `bigreddog-plus`, `go1-rough`, `little-white`, `v2`, `v3-flat`,
++`v3-stepping`, `v3-terrain`, and `v3-terrain-ctbc`. Without `--latest`, the
++policy comes from the config's `policy_path`; `--config <path>` selects another
++config file.
+ 
+ Keyboard teleop: `W`/`S` linear, `A`/`D` yaw, `R`/`F` height, `SPACE` stop. Pass
+ `--plot false` to skip the end-of-run history plot.
+@@ -59,7 +77,9 @@ trained on. This is the only path that imports mjlab.
+     --terrain-seed <int>       reproduce a layout (default: new every launch)
+ 
+ The sub-terrain list and its parameters live in the YAML; names come from
+-mjlab's preset registry (`src/mjlab/terrains/config.py`).
++mjlab's preset registry (`src/mjlab/terrains/config.py`). Go1's actor observes
++the same yaw-aligned 187-point height scan used in training; the Pineapple V3
++terrain actor remains blind because its height scan is critic-only.
+ 
+ ## Related
+ 
+diff --git a/scripts/sim2sim/headless_sim_log.py b/scripts/sim2sim/headless_sim_log.py
+index 8eb4d3d..18fc99d 100644
+--- a/scripts/sim2sim/headless_sim_log.py
++++ b/scripts/sim2sim/headless_sim_log.py
+@@ -30,11 +30,14 @@ from mujoco_rl import (
+   OnnxPolicy,
+   RobotMap,
+   _resolve_path,
+-  apply_diamond_constraint,
++  apply_control,
+   apply_policy_action,
++  build_model,
++  clip_policy_action,
+   load_config,
+-  pd_control,
++  policy_command,
+   projected_gravity_b,
++  read_height_scan,
+   read_sensors,
+   update_observation_history,
+ )
+@@ -58,7 +61,7 @@ def main():
+   if args.policy:
+     config.policy_path = _resolve_path(args.policy)
+   policy = OnnxPolicy(config.policy_path)
+-  model = mujoco.MjModel.from_xml_path(config.xml_path)
++  model, spawn_pos = build_model(config)
+   robot = RobotMap.build(
+     model=model,
+     metadata=policy.metadata,
+@@ -66,6 +69,8 @@ def main():
+     kds=config.kds,
+     wheel_action_scale=config.vel_action_scale,
+     wheel_vel_limit=config.wheel_vel_limit,
++    position_action_scale=config.position_action_scale,
++    action_clip=config.action_clip,
+   )
+   layout = ObsLayout.build(policy, config, robot)
+   print(f"Loaded policy: {config.policy_path}")
+@@ -92,44 +97,86 @@ def main():
+   obs_history_buffer = None
+ 
+   data = mujoco.MjData(model)
+-  model.opt.timestep = config.simulation_dt
+   mujoco.mj_resetDataKeyframe(model, data, 0)
++  if spawn_pos is not None:
++    data.qpos[:3] = spawn_pos
+   mujoco.mj_forward(model, data)
+ 
+-  limit_vx = float(max(abs(config.lin_vel_x_range[0]), abs(config.lin_vel_x_range[1])))
+-  limit_wz = float(max(abs(config.ang_vel_z_range[0]), abs(config.ang_vel_z_range[1])))
++  def command_at(index: int) -> tuple[np.ndarray, np.ndarray]:
++    if args.replay:
++      replay_index = min(index, replay_cmd.shape[0] - 1)
++      command = replay_cmd[replay_index].copy()
++      height = np.array([replay_height[replay_index]], dtype=np.float32)
++    else:
++      command = const_cmd.copy()
++      height = np.array([args.height], dtype=np.float32)
++    return policy_command(config, command), height
++
++  # Play mode runs the policy once on the reset observation before stepping.
++  qpos, qvel, imu_quat, ang_vel_b, lin_vel_b = read_sensors(model, data, robot)
++  cmd_vel, cmd_height = command_at(0)
++  gravity_b = projected_gravity_b(imu_quat)
++  height_scan = read_height_scan(model, data, config.terrain_scan)
++  obs_list = layout.terms(
++    qpos,
++    qvel,
++    robot,
++    lin_vel_b,
++    ang_vel_b,
++    gravity_b,
++    cmd_vel,
++    cmd_height,
++    height_scan,
++    action,
++  )
++  obs_history_buffer, obs_vector = update_observation_history(
++    obs_history_buffer, obs_list, config.obs_buffer_size
++  )
++  action = clip_policy_action(policy(obs_vector), robot)
++  apply_policy_action(action, target_dof_pos, target_dof_vel, robot)
+ 
+   records = []
+   counter = 0
+   policy_step = 0
+   while policy_step < n_policy_steps:
+-    qpos, qvel, _, _, _ = read_sensors(data, n)
+-    tau = pd_control(target_dof_pos, qpos, robot.kps, target_dof_vel, qvel, robot.kds)
+-    data.ctrl[:] = tau
++    qpos, qvel, _, _, _ = read_sensors(model, data, robot)
++    apply_control(
++      config,
++      data,
++      robot,
++      target_dof_pos,
++      target_dof_vel,
++      qpos,
++      qvel,
++    )
+     mujoco.mj_step(model, data)
++    mujoco.mj_forward(model, data)
+     counter += 1
+ 
+     if counter % config.control_decimation != 0:
+       continue
+ 
+-    qpos, qvel, imu_quat, ang_vel_b, _ = read_sensors(data, n)
+-    if args.replay:
+-      idx = min(policy_step, replay_cmd.shape[0] - 1)
+-      cmd_vel = replay_cmd[idx].copy()
+-      cmd_height = np.array([replay_height[idx]], dtype=np.float32)
+-    else:
+-      cmd_vel = const_cmd.copy()
+-      cmd_height = np.array([args.height], dtype=np.float32)
+-    cmd_vel = apply_diamond_constraint(cmd_vel, limit_vx, limit_wz)
++    qpos, qvel, imu_quat, ang_vel_b, lin_vel_b = read_sensors(model, data, robot)
++    cmd_vel, cmd_height = command_at(policy_step)
+     gravity_b = projected_gravity_b(imu_quat)
++    height_scan = read_height_scan(model, data, config.terrain_scan)
+ 
+     obs_list = layout.terms(
+-      qpos, qvel, robot, ang_vel_b, gravity_b, cmd_vel, cmd_height, action
++      qpos,
++      qvel,
++      robot,
++      lin_vel_b,
++      ang_vel_b,
++      gravity_b,
++      cmd_vel,
++      cmd_height,
++      height_scan,
++      action,
+     )
+     obs_history_buffer, obs_vector = update_observation_history(
+       obs_history_buffer, obs_list, config.obs_buffer_size
+     )
+-    action = policy(obs_vector)
++    action = clip_policy_action(policy(obs_vector), robot)
+     apply_policy_action(action, target_dof_pos, target_dof_vel, robot)
+ 
+     records.append(
+diff --git a/scripts/sim2sim/mujoco_rl.py b/scripts/sim2sim/mujoco_rl.py
+index 57e4292..6c4f898 100644
+--- a/scripts/sim2sim/mujoco_rl.py
++++ b/scripts/sim2sim/mujoco_rl.py
+@@ -13,22 +13,23 @@ lazy import of ``terrain_scene``; the flat-ground path stays dependency-free.)
+ * Joint order, default joint angles and the leg action scale are read from the
+   metadata embedded in the ONNX (and cross-checked against the MJCF joint order).
+   This removes the hand-maintained ``policy_index_map`` from the old config.
+-* PD gains (kp/kd) and the wheel action scale live in the YAML config: for
+-  ``DcMotorActuatorCfg`` robots the gains are applied in mjlab's software
+-  actuator layer, so they are present neither in the MJCF nor in the ONNX. Legs
+-  (position controlled) and wheels (velocity controlled) are told apart by their
+-  configured stiffness: wheels have ``kp == 0``.
++* PD gains (kp/kd) and the wheel action scale live in the YAML config. Software
++  PD robots use them in this runner; robots trained with MuJoCo native position
++  actuators, such as Go1, send position targets to matching MJCF actuators.
++  Position-controlled joints and wheels are told apart by their configured
++  stiffness: wheels have ``kp == 0``.
+ 
+ The observation is assembled term by term in the order the policy's own
+ ``observation_names`` metadata gives, with a per-term flattened history (see
+-:class:`ObsLayout`). Scales that are part of the env config but not exported in
+-the ONNX metadata are kept in the YAML config.
++:class:`ObsLayout`). Observation scales remain in YAML for compatibility with
++older exports that did not carry them in the ONNX metadata.
+ """
+ 
+ import argparse
+ import time
+ from dataclasses import dataclass, field
+ from pathlib import Path
++from typing import Literal
+ 
+ import matplotlib.pyplot as plt
+ import mujoco
+@@ -49,6 +50,9 @@ LOG_ROOT = REPO_ROOT / "logs" / "rsl_rl"
+ # separate experiments and their policies are not interchangeable, so each is a
+ # key of its own rather than a single ambiguous "v3".
+ ROBOT_CONFIG = {
++  "bigreddog-plus": "big_reddog_plus.yaml",
++  "go1-rough": "unitree_go1_rough.yaml",
++  "little-white": "little_white.yaml",
+   "v2": "pineapple_v2.yaml",
+   "v3-flat": "pineapple_v3.yaml",
+   "v3-stepping": "pineapple_v3.yaml",
+@@ -56,6 +60,9 @@ ROBOT_CONFIG = {
+   "v3-terrain-ctbc": "pineapple_v3_terrain_ctbc.yaml",
+ }
+ ROBOT_EXPERIMENT = {
++  "bigreddog-plus": "big_reddog_plus_velocity",
++  "go1-rough": "go1_velocity",
++  "little-white": "little_white_velocity",
+   "v2": "pineapple_v2_1_velocity",
+   "v3-flat": "pineapple_v3_1_velocity_flat",
+   "v3-stepping": "pineapple_v3_1_velocity_stepping",
+@@ -122,6 +129,7 @@ class RobotMap:
+   leg_action_scale: np.ndarray  # per-leg, aligned with leg_joint_idx
+   wheel_action_scale: float
+   wheel_vel_limit: float  # rad/s, mirrors the training action term's clip
++  action_clip: float | None  # Raw policy-output limit used by the training wrapper.
+ 
+   @property
+   def num_joints(self) -> int:
+@@ -140,6 +148,8 @@ class RobotMap:
+     kds: np.ndarray,
+     wheel_action_scale: float,
+     wheel_vel_limit: float,
++    position_action_scale: np.ndarray | None = None,
++    action_clip: float | None = None,
+   ) -> "RobotMap":
+     # MuJoCo joint order, skipping the free joint of the floating base.
+     mj_joint_names = [
+@@ -166,8 +176,13 @@ class RobotMap:
+     leg_joint_idx = np.flatnonzero(kps > 0.0)
+     wheel_joint_idx = np.flatnonzero(kps == 0.0)
+ 
+-    # action_scale metadata is the joint_pos (leg) action scale: scalar or per-leg.
+-    leg_scale = _parse_csv_floats(metadata["action_scale"])
++    # Older exports round metadata to three decimals. A config may therefore
++    # provide the exact training constant; otherwise use the embedded value.
++    leg_scale = (
++      _parse_csv_floats(metadata["action_scale"])
++      if position_action_scale is None
++      else position_action_scale.astype(np.float32)
++    )
+     if leg_scale.size == 1:
+       leg_scale = np.full(leg_joint_idx.size, leg_scale.item(), dtype=np.float32)
+     elif leg_scale.size != leg_joint_idx.size:
+@@ -175,6 +190,13 @@ class RobotMap:
+         f"action_scale has {leg_scale.size} entries, expected {leg_joint_idx.size}"
+       )
+ 
++    metadata_action_clip = metadata.get("action_clip")
++    resolved_action_clip = (
++      float(metadata_action_clip) if metadata_action_clip is not None else action_clip
++    )
++    if resolved_action_clip is not None and resolved_action_clip <= 0.0:
++      raise ValueError("action_clip must be positive")
++
+     return cls(
+       joint_names=mj_joint_names,
+       leg_joint_idx=leg_joint_idx,
+@@ -185,6 +207,7 @@ class RobotMap:
+       leg_action_scale=leg_scale,
+       wheel_action_scale=float(wheel_action_scale),
+       wheel_vel_limit=float(wheel_vel_limit),
++      action_clip=resolved_action_clip,
+     )
+ 
+ 
+@@ -192,8 +215,9 @@ class RobotMap:
+ class SimConfig:
+   """Simulation, gain, observation-scale and teleop settings read from the YAML.
+ 
+-  Joint order, default angles and the leg action scale come from the ONNX
+-  metadata via :class:`RobotMap`, not from here.
++  Joint order and default angles come from the ONNX metadata. The position
++  action scale also comes from metadata unless the YAML supplies the exact
++  unrounded training constant.
+   """
+ 
+   policy_path: str
+@@ -201,19 +225,33 @@ class SimConfig:
+   simulation_duration: float
+   simulation_dt: float
+   control_decimation: int
++  actuator_mode: Literal["torque_pd", "builtin_position"]
++  base_body_name: str
++  # MuJoCo options that must match the training environment.
++  integrator: Literal["euler", "implicitfast"]
++  solver_iterations: int
++  ls_iterations: int
++  ccd_iterations: int
++  impratio: float
++  cone: Literal["pyramidal", "elliptic"]
+   # PD gains in joint order; kp == 0 marks a velocity-controlled wheel joint.
+   kps: np.ndarray
+   kds: np.ndarray
++  position_action_scale: np.ndarray | None
++  # Fallback for legacy ONNX exports without action_clip metadata.
++  action_clip: float | None
+   # Wheel velocity action scale (the ONNX only exports the leg action scale).
+   vel_action_scale: float
+   # Wheel velocity limit in rad/s, mirroring the training action term's clip.
+   wheel_vel_limit: float
+   # Observation scales (part of the mjlab env cfg, not exported in the ONNX).
++  lin_vel_scale: float
+   ang_vel_scale: float
+   dof_pos_scale: float
+   dof_vel_scale: float
+   cmd_scale: np.ndarray
+   height_scale: float
++  height_scan_scale: float
+   obs_buffer_size: int
+   # Teleop / command limits.
+   cmd_init: np.ndarray
+@@ -224,6 +262,8 @@ class SimConfig:
+   min_height: float
+   max_height: float
+   height_step: float
++  diamond_command_constraint: bool
++  terrain_scan: dict | None = None
+   # Generated-terrain settings; None keeps the scene XML's flat ground.
+   terrain: dict | None = None
+ 
+@@ -235,15 +275,31 @@ class SimConfig:
+       simulation_duration=config["simulation_duration"],
+       simulation_dt=config["simulation_dt"],
+       control_decimation=config["control_decimation"],
++      actuator_mode=config.get("actuator_mode", "torque_pd"),
++      base_body_name=config.get("base_body_name", "base_link"),
++      integrator=config.get("mujoco", {}).get("integrator", "implicitfast"),
++      solver_iterations=config.get("mujoco", {}).get("iterations", 10),
++      ls_iterations=config.get("mujoco", {}).get("ls_iterations", 20),
++      ccd_iterations=config.get("mujoco", {}).get("ccd_iterations", 50),
++      impratio=config.get("mujoco", {}).get("impratio", 1.0),
++      cone=config.get("mujoco", {}).get("cone", "pyramidal"),
+       kps=np.array(config["kps"], dtype=np.float32),
+       kds=np.array(config["kds"], dtype=np.float32),
++      position_action_scale=(
++        np.array(config["position_action_scale"], dtype=np.float32)
++        if "position_action_scale" in config
++        else None
++      ),
++      action_clip=config.get("action_clip"),
+       vel_action_scale=config.get("vel_action_scale", 5.0),
+       wheel_vel_limit=config.get("wheel_vel_limit", 25.13),
++      lin_vel_scale=config.get("lin_vel_scale", 1.0),
+       ang_vel_scale=config["ang_vel_scale"],
+       dof_pos_scale=config.get("dof_pos_scale", 1.0),
+       dof_vel_scale=config["dof_vel_scale"],
+       cmd_scale=np.array(config["cmd_scale"], dtype=np.float32),
+       height_scale=config.get("height_scale", 1.0),
++      height_scan_scale=config.get("height_scan_scale", 1.0),
+       obs_buffer_size=config.get("obs_buffer_size", 1),
+       cmd_init=np.array(config["cmd_init"], dtype=np.float32),
+       lin_vel_x_range=np.array(config["lin_vel_x_range"], dtype=np.float32),
+@@ -253,6 +309,8 @@ class SimConfig:
+       min_height=config.get("min_height", 0.2),
+       max_height=config.get("max_height", 0.35),
+       height_step=config.get("height_step", 0.005),
++      diamond_command_constraint=config.get("diamond_command_constraint", True),
++      terrain_scan=config.get("terrain_scan"),
+       terrain=config.get("terrain"),
+     )
+ 
+@@ -325,27 +383,175 @@ def apply_diamond_constraint(cmd, max_lin, max_ang):
+   return cmd
+ 
+ 
++def policy_command(config: SimConfig, command: np.ndarray) -> np.ndarray:
++  """Return the velocity command exactly as this task presents it to the actor."""
++  cmd = np.asarray(command, dtype=np.float32).copy()
++  if not config.diamond_command_constraint:
++    return cmd
++  limit_vx = float(max(abs(config.lin_vel_x_range[0]), abs(config.lin_vel_x_range[1])))
++  limit_wz = float(max(abs(config.ang_vel_z_range[0]), abs(config.ang_vel_z_range[1])))
++  return apply_diamond_constraint(cmd, limit_vx, limit_wz)
++
++
+ def pd_control(target_q, q, kp, target_dq, dq, kd):
+   """Torque from position and velocity targets."""
+   return (target_q - q) * kp + (target_dq - dq) * kd
+ 
+ 
+-def read_sensors(data: mujoco.MjData, num_joints: int):
+-  """Slice the MuJoCo sensordata laid out by the sim2sim XML.
++def _joint_sensor_values(
++  model: mujoco.MjModel,
++  data: mujoco.MjData,
++  joint_names: list[str],
++  sensor_type: mujoco.mjtSensor,
++) -> np.ndarray:
++  """Read one scalar sensor of ``sensor_type`` attached to every joint."""
++  values = []
++  for name in joint_names:
++    joint_id = model.joint(name).id
++    sensor_ids = np.flatnonzero(
++      (model.sensor_type == sensor_type) & (model.sensor_objid == joint_id)
++    )
++    if sensor_ids.size != 1:
++      raise ValueError(
++        f"expected one {sensor_type.name} sensor for joint {name}, "
++        f"found {sensor_ids.size}"
++      )
++    sensor_adr = model.sensor_adr[sensor_ids.item()]
++    values.append(data.sensordata[sensor_adr])
++  return np.asarray(values, dtype=np.float32)
+ 
+-  Layout: jointpos (n), jointvel (n), jointactuatorfrc (n), framequat (4),
+-  gyro (3), accelerometer (3), framepos (3), framelinvel (3), frameangvel (3).
+-  """
+-  qpos = data.sensordata[:num_joints]
+-  qvel = data.sensordata[num_joints : 2 * num_joints]
+-  imu_quat = data.sensordata[3 * num_joints : 3 * num_joints + 4]
+-  ang_vel_b = data.sensordata[3 * num_joints + 4 : 3 * num_joints + 7]
+-  lin_vel_i = data.sensordata[3 * num_joints + 13 : 3 * num_joints + 16]
+-  return qpos, qvel, imu_quat, ang_vel_b, lin_vel_i
++
++def read_sensors(model: mujoco.MjModel, data: mujoco.MjData, robot: RobotMap):
++  """Read policy sensors by meaning instead of relying on XML section order."""
++  qpos = _joint_sensor_values(
++    model, data, robot.joint_names, mujoco.mjtSensor.mjSENS_JOINTPOS
++  )
++  qvel = _joint_sensor_values(
++    model, data, robot.joint_names, mujoco.mjtSensor.mjSENS_JOINTVEL
++  )
++  imu_quat = data.sensor("imu_quat").data
++  ang_vel_b = data.sensor("imu_gyro").data
++  # Go1's policy observes the IMU-local velocimeter directly. Older sim2sim
++  # scenes expose a world-frame ``framelinvel`` instead, so rotate that fallback
++  # into the body frame.
++  if mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_SENSOR, "imu_lin_vel") >= 0:
++    lin_vel_b = data.sensor("imu_lin_vel").data
++  else:
++    lin_vel_i = data.sensor("frame_lin_vel").data
++    lin_vel_b = quat_rotate_inverse(imu_quat, lin_vel_i)
++  return qpos, qvel, imu_quat, ang_vel_b, lin_vel_b
++
++
++def _yaw_rotation(frame_mat: np.ndarray) -> np.ndarray:
++  """Extract the yaw-only frame used by mjlab's ``RayCastSensor``."""
++  x_proj = np.array([frame_mat[0, 0], frame_mat[1, 0], 0.0])
++  x_norm = np.linalg.norm(x_proj)
++  if x_norm < 0.1:
++    y_proj = np.array([frame_mat[0, 1], frame_mat[1, 1], 0.0])
++    y_proj /= max(np.linalg.norm(y_proj), 1e-6)
++    x_proj = np.array([y_proj[1], -y_proj[0], 0.0])
++  else:
++    x_proj /= max(x_norm, 1e-6)
++  return np.array(
++    [
++      [x_proj[0], -x_proj[1], 0.0],
++      [x_proj[1], x_proj[0], 0.0],
++      [0.0, 0.0, 1.0],
++    ],
++    dtype=np.float64,
++  )
++
++
++def read_height_scan(
++  model: mujoco.MjModel,
++  data: mujoco.MjData,
++  terrain_scan: dict | None,
++) -> np.ndarray:
++  """Reproduce the velocity task's yaw-aligned vertical terrain grid scan."""
++  if terrain_scan is None:
++    return np.empty(0, dtype=np.float32)
++
++  size_x, size_y = terrain_scan["size"]
++  resolution = float(terrain_scan["resolution"])
++  x = np.arange(
++    -size_x / 2,
++    size_x / 2 + resolution * 0.5,
++    resolution,
++    dtype=np.float32,
++  )
++  y = np.arange(
++    -size_y / 2,
++    size_y / 2 + resolution * 0.5,
++    resolution,
++    dtype=np.float32,
++  )
++  grid_x, grid_y = np.meshgrid(x, y, indexing="xy")
++  offsets = np.column_stack(
++    (grid_x.flatten(), grid_y.flatten(), np.zeros(grid_x.size, dtype=np.float32))
++  )
++
++  body_id = model.body(terrain_scan["frame_body"]).id
++  frame_pos = np.asarray(data.xpos[body_id], dtype=np.float64)
++  frame_mat = np.asarray(data.xmat[body_id], dtype=np.float64).reshape(3, 3)
++  origins = frame_pos + offsets @ _yaw_rotation(frame_mat).T
++  direction = np.array([0.0, 0.0, -1.0], dtype=np.float64)
++  geomgroup = np.zeros(6, dtype=np.uint8)
++  for group in terrain_scan.get("include_geom_groups", [0]):
++    geomgroup[int(group)] = 1
++  max_distance = float(terrain_scan["max_distance"])
++  geom_id = np.empty(1, dtype=np.int32)
++  distances = np.empty(origins.shape[0], dtype=np.float32)
++  for i, origin in enumerate(origins):
++    distance = mujoco.mj_ray(
++      model,
++      data,
++      origin,
++      direction,
++      geomgroup,
++      True,
++      body_id if terrain_scan.get("exclude_parent_body", True) else -1,
++      geom_id,
++    )
++    distances[i] = distance if 0.0 <= distance <= max_distance else max_distance
++  return distances
++
++
++def read_height_scan_probe(terrain_scan: dict | None) -> np.ndarray:
++  """Return a zero scan with the configured grid's exact flattened width."""
++  if terrain_scan is None:
++    return np.empty(0, dtype=np.float32)
++  size_x, size_y = terrain_scan["size"]
++  resolution = float(terrain_scan["resolution"])
++  num_x = len(
++    np.arange(
++      -size_x / 2,
++      size_x / 2 + resolution * 0.5,
++      resolution,
++      dtype=np.float32,
++    )
++  )
++  num_y = len(
++    np.arange(
++      -size_y / 2,
++      size_y / 2 + resolution * 0.5,
++      resolution,
++      dtype=np.float32,
++    )
++  )
++  return np.zeros(num_x * num_y, dtype=np.float32)
+ 
+ 
+ def _raw_observation_terms(
+-  qpos, qvel, robot: RobotMap, ang_vel_b, gravity_b, cmd_vel, cmd_height, action
++  qpos,
++  qvel,
++  robot: RobotMap,
++  lin_vel_b,
++  ang_vel_b,
++  gravity_b,
++  cmd_vel,
++  cmd_height,
++  height_scan,
++  action,
+ ) -> dict[str, np.ndarray]:
+   """Every observation term this harness can produce, unscaled, by mjlab name.
+ 
+@@ -354,10 +560,13 @@ def _raw_observation_terms(
+   """
+   n_legs = len(robot.leg_joint_idx)
+   return {
++    "base_lin_vel": lin_vel_b,
+     "base_ang_vel": ang_vel_b,
+     "projected_gravity": gravity_b,
++    "command": cmd_vel,
+     "velocity_commands": cmd_vel,
+     "height_commands": cmd_height,
++    "height_scan": height_scan,
+     "joint_pos": qpos[robot.leg_joint_idx] - robot.default_angles[robot.leg_joint_idx],
+     "joint_vel": qvel,
+     "actions": action,
+@@ -367,13 +576,16 @@ def _raw_observation_terms(
+ 
+ 
+ # The SimConfig field holding each term's observation scale, or None for the
+-# unscaled terms. Kept in the YAML rather than read from the ONNX because only
+-# the V3 exports carry ``observation_terms_scale``.
++# unscaled terms. Kept in YAML so policies exported before
++# ``observation_terms_scale`` was added remain deployable.
+ _TERM_SCALE_FIELD: dict[str, str | None] = {
++  "base_lin_vel": "lin_vel_scale",
+   "base_ang_vel": "ang_vel_scale",
+   "projected_gravity": None,
++  "command": "cmd_scale",
+   "velocity_commands": "cmd_scale",
+   "height_commands": "height_scale",
++  "height_scan": "height_scan_scale",
+   "joint_pos": "dof_pos_scale",
+   "joint_vel": "dof_vel_scale",
+   "actions": None,
+@@ -426,7 +638,9 @@ class ObsLayout:
+       np.zeros(3, dtype=np.float32),
+       np.zeros(3, dtype=np.float32),
+       np.zeros(3, dtype=np.float32),
++      np.zeros(3, dtype=np.float32),
+       np.zeros(1, dtype=np.float32),
++      read_height_scan_probe(config.terrain_scan),
+       np.zeros(robot.num_actions, dtype=np.float32),
+     )
+     sizes = tuple(int(probe[n].size) for n in names)
+@@ -446,11 +660,30 @@ class ObsLayout:
+     return layout
+ 
+   def terms(
+-    self, qpos, qvel, robot: RobotMap, ang_vel_b, gravity_b, cmd_vel, cmd_height, action
++    self,
++    qpos,
++    qvel,
++    robot: RobotMap,
++    lin_vel_b,
++    ang_vel_b,
++    gravity_b,
++    cmd_vel,
++    cmd_height,
++    height_scan,
++    action,
+   ) -> list[np.ndarray]:
+     """Scaled per-step observation terms, in policy order."""
+     raw = _raw_observation_terms(
+-      qpos, qvel, robot, ang_vel_b, gravity_b, cmd_vel, cmd_height, action
++      qpos,
++      qvel,
++      robot,
++      lin_vel_b,
++      ang_vel_b,
++      gravity_b,
++      cmd_vel,
++      cmd_height,
++      height_scan,
++      action,
+     )
+     return [
+       (raw[name] * scale).astype(np.float32)
+@@ -501,6 +734,14 @@ def apply_policy_action(action, target_dof_pos, target_dof_vel, robot: RobotMap)
+     )
+ 
+ 
++def clip_policy_action(action: np.ndarray, robot: RobotMap) -> np.ndarray:
++  """Apply the raw-action limit used by training before history and control."""
++  action = np.asarray(action, dtype=np.float32)
++  if robot.action_clip is None:
++    return action
++  return np.clip(action, -robot.action_clip, robot.action_clip)
++
++
+ def record_step(
+   buffers: HistoryBuffers,
+   lin_vel_b,
+@@ -525,6 +766,50 @@ def record_step(
+   buffers.tau.append(tau.copy())
+ 
+ 
++def configure_model(model: mujoco.MjModel, config: SimConfig) -> None:
++  """Apply the MuJoCo options used by the corresponding mjlab environment."""
++  integrators = {
++    "euler": mujoco.mjtIntegrator.mjINT_EULER,
++    "implicitfast": mujoco.mjtIntegrator.mjINT_IMPLICITFAST,
++  }
++  cones = {
++    "pyramidal": mujoco.mjtCone.mjCONE_PYRAMIDAL,
++    "elliptic": mujoco.mjtCone.mjCONE_ELLIPTIC,
++  }
++  model.opt.timestep = config.simulation_dt
++  model.opt.integrator = integrators[config.integrator]
++  model.opt.iterations = config.solver_iterations
++  model.opt.ls_iterations = config.ls_iterations
++  model.opt.ccd_iterations = config.ccd_iterations
++  model.opt.impratio = config.impratio
++  model.opt.cone = cones[config.cone]
++
++
++def apply_control(
++  config: SimConfig,
++  data: mujoco.MjData,
++  robot: RobotMap,
++  target_dof_pos: np.ndarray,
++  target_dof_vel: np.ndarray,
++  qpos: np.ndarray,
++  qvel: np.ndarray,
++) -> np.ndarray:
++  """Write one physics-step control and return the requested joint effort."""
++  if config.actuator_mode == "builtin_position":
++    data.ctrl[:] = target_dof_pos
++    return np.asarray(data.actuator_force, dtype=np.float32).copy()
++  tau = pd_control(
++    target_dof_pos,
++    qpos,
++    robot.kps,
++    target_dof_vel,
++    qvel,
++    robot.kds,
++  )
++  data.ctrl[:] = tau
++  return tau
++
++
+ def build_model(config: SimConfig) -> tuple[mujoco.MjModel, np.ndarray | None]:
+   """Compile the scene, swapping the ground plane for terrain when configured.
+ 
+@@ -532,13 +817,16 @@ def build_model(config: SimConfig) -> tuple[mujoco.MjModel, np.ndarray | None]:
+   baked into the scene's keyframe.
+   """
+   if config.terrain is None:
+-    return mujoco.MjModel.from_xml_path(config.xml_path), None
++    model = mujoco.MjModel.from_xml_path(config.xml_path)
++    configure_model(model, config)
++    return model, None
+ 
+   # Local import: the flat-ground path must not depend on mjlab (see module
+   # docstring), and terrain_scene does.
+   import terrain_scene
+ 
+   model, origins = terrain_scene.build_terrain_model(config.xml_path, config.terrain)
++  configure_model(model, config)
+   spawn = config.terrain["spawn"]
+   difficulty = terrain_scene.terrain_difficulty(config.terrain)
+   level = config.terrain.get("level")
+@@ -570,10 +858,11 @@ def run_simulation(
+   obs_history_buffer = None
+   buffers = HistoryBuffers()
+ 
+-  model.opt.timestep = config.simulation_dt
+   data = mujoco.MjData(model)
+   # Not hard-coded to 1: the terrain scene adds bodies of its own.
+-  base_body_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, "base_link")
++  base_body_id = mujoco.mj_name2id(
++    model, mujoco.mjtObj.mjOBJ_BODY, config.base_body_name
++  )
+   counter = 0
+ 
+   with mujoco.viewer.launch_passive(model, data) as viewer:
+@@ -583,38 +872,63 @@ def run_simulation(
+     mujoco.mj_forward(model, data)
+     viewer.sync()
+ 
++    # Match play mode: infer from the reset observation before advancing any
++    # physics. This also backfills the complete observation history from reset.
++    qpos, qvel, imu_quat, ang_vel_b, lin_vel_b = read_sensors(model, data, robot)
++    cmd_vel = policy_command(config, np.array(teleop.get_command(), dtype=np.float32))
++    cmd_height = np.array([teleop.get_height_command()], dtype=np.float32)
++    gravity_b = projected_gravity_b(imu_quat)
++    height_scan = read_height_scan(model, data, config.terrain_scan)
++    obs_list = layout.terms(
++      qpos,
++      qvel,
++      robot,
++      lin_vel_b,
++      ang_vel_b,
++      gravity_b,
++      cmd_vel,
++      cmd_height,
++      height_scan,
++      action,
++    )
++    obs_history_buffer, obs_vector = update_observation_history(
++      obs_history_buffer, obs_list, config.obs_buffer_size
++    )
++    action = clip_policy_action(policy(obs_vector), robot)
++    apply_policy_action(action, target_dof_pos, target_dof_vel, robot)
++
+     while (
+       viewer.is_running()
+       and counter * config.simulation_dt < config.simulation_duration
+     ):
+       step_start = time.time()
+ 
+-      qpos, qvel, _, _, _ = read_sensors(data, n)
+-      tau = pd_control(target_dof_pos, qpos, robot.kps, target_dof_vel, qvel, robot.kds)
+-      data.ctrl[:] = tau
++      qpos, qvel, _, _, _ = read_sensors(model, data, robot)
++      tau = apply_control(
++        config,
++        data,
++        robot,
++        target_dof_pos,
++        target_dof_vel,
++        qpos,
++        qvel,
++      )
+ 
+       mujoco.mj_step(model, data)
++      # mj_step leaves sensors and body/site poses at their pre-integration
++      # values. Refresh them before either PD feedback or actor observations.
++      mujoco.mj_forward(model, data)
+       viewer.cam.lookat[:] = data.xipos[base_body_id]
+       counter += 1
+ 
+-      qpos, qvel, imu_quat, ang_vel_b, lin_vel_i = read_sensors(data, n)
++      qpos, qvel, imu_quat, ang_vel_b, lin_vel_b = read_sensors(model, data, robot)
++      if config.actuator_mode == "builtin_position":
++        tau = np.asarray(data.actuator_force, dtype=np.float32).copy()
+ 
+-      cmd_vel = np.array(teleop.get_command(), dtype=np.float32)
+-      limit_vx = float(
+-        max(abs(config.lin_vel_x_range[0]), abs(config.lin_vel_x_range[1]))
+-      )
+-      limit_wz = float(
+-        max(abs(config.ang_vel_z_range[0]), abs(config.ang_vel_z_range[1]))
+-      )
+-      cmd_vel = apply_diamond_constraint(cmd_vel, limit_vx, limit_wz)
++      cmd_vel = policy_command(config, np.array(teleop.get_command(), dtype=np.float32))
+       cmd_height = np.array([teleop.get_height_command()], dtype=np.float32)
+ 
+-      lin_vel_b = quat_rotate_inverse(imu_quat, lin_vel_i)
+       gravity_b = projected_gravity_b(imu_quat)
+-
+-      obs_list = layout.terms(
+-        qpos, qvel, robot, ang_vel_b, gravity_b, cmd_vel, cmd_height, action
+-      )
+       record_step(
+         buffers,
+         lin_vel_b,
+@@ -630,10 +944,23 @@ def run_simulation(
+       )
+ 
+       if counter % config.control_decimation == 0:
++        height_scan = read_height_scan(model, data, config.terrain_scan)
++        obs_list = layout.terms(
++          qpos,
++          qvel,
++          robot,
++          lin_vel_b,
++          ang_vel_b,
++          gravity_b,
++          cmd_vel,
++          cmd_height,
++          height_scan,
++          action,
++        )
+         obs_history_buffer, obs_vector = update_observation_history(
+           obs_history_buffer, obs_list, config.obs_buffer_size
+         )
+-        action = policy(obs_vector)
++        action = clip_policy_action(policy(obs_vector), robot)
+         apply_policy_action(action, target_dof_pos, target_dof_vel, robot)
+ 
+       viewer.sync()
+@@ -645,7 +972,7 @@ def run_simulation(
+   return buffers
+ 
+ 
+-def plot_history(buffers: HistoryBuffers):
++def plot_history(buffers: HistoryBuffers, robot: RobotMap):
+   fig_hist = plt.figure(figsize=(16, 10))
+ 
+   plt.subplot(2, 2, 1)
+@@ -679,20 +1006,23 @@ def plot_history(buffers: HistoryBuffers):
+   plt.grid()
+ 
+   plt.subplot(2, 2, 3)
+-  for i in (3, 7):
+-    plt.plot(buffers.time, [s[i] for s in buffers.tau], label=f"Joint Torque {i}")
+-  for i in (3, 7):
+-    plt.plot(buffers.time, [s[i] for s in buffers.joint_vel], label=f"Joint vel {i}")
+-  plt.title("History Joint (wheels)", fontsize=10, pad=10)
++  primary_joint_idx = (
++    robot.wheel_joint_idx if robot.wheel_joint_idx.size else robot.leg_joint_idx[::3]
++  )
++  for i in primary_joint_idx:
++    name = robot.joint_names[i]
++    plt.plot(buffers.time, [s[i] for s in buffers.tau], label=f"{name} torque")
++    plt.plot(buffers.time, [s[i] for s in buffers.joint_vel], label=f"{name} vel")
++  plt.title("History Joint Torque / Velocity", fontsize=10, pad=10)
+   plt.legend()
+   plt.grid()
+ 
+   plt.subplot(2, 2, 4)
+-  for i in (0, 4):
+-    plt.plot(buffers.time, [s[i] for s in buffers.tau], label=f"Joint Torque {i}")
+-  for i in (0, 4):
+-    plt.plot(buffers.time, [s[i] for s in buffers.joint_pos], label=f"Joint pos {i}")
+-  plt.title("History Joint (legs)", fontsize=10, pad=10)
++  for i in robot.leg_joint_idx[1::3]:
++    name = robot.joint_names[i]
++    plt.plot(buffers.time, [s[i] for s in buffers.tau], label=f"{name} torque")
++    plt.plot(buffers.time, [s[i] for s in buffers.joint_pos], label=f"{name} pos")
++  plt.title("History Position-Controlled Joints", fontsize=10, pad=10)
+   plt.legend()
+   plt.grid()
+ 
+@@ -793,6 +1123,8 @@ def main():
+     kds=config.kds,
+     wheel_action_scale=config.vel_action_scale,
+     wheel_vel_limit=config.wheel_vel_limit,
++    position_action_scale=config.position_action_scale,
++    action_clip=config.action_clip,
+   )
+   print(f"Loaded policy: {config.policy_path}")
+   print(f"  legs={[robot.joint_names[i] for i in robot.leg_joint_idx]}")
+@@ -804,7 +1136,7 @@ def main():
+   try:
+     buffers = run_simulation(config, policy, robot, teleop, model, spawn_pos)
+     if args.plot:
+-      plot_history(buffers)
++      plot_history(buffers, robot)
+   finally:
+     teleop.close()
+ 
+diff --git a/src/mjlab/asset_zoo/robots/__init__.py b/src/mjlab/asset_zoo/robots/__init__.py
+index 831ab65..4410939 100644
+--- a/src/mjlab/asset_zoo/robots/__init__.py
++++ b/src/mjlab/asset_zoo/robots/__init__.py
+@@ -1,9 +1,24 @@
++from mjlab.asset_zoo.robots.big_reddog_plus.big_reddog_plus_constants import (
++  BIG_REDDOG_PLUS_ACTION_SCALE as BIG_REDDOG_PLUS_ACTION_SCALE,
++)
++from mjlab.asset_zoo.robots.big_reddog_plus.big_reddog_plus_constants import (
++  get_big_reddog_plus_robot_cfg as get_big_reddog_plus_robot_cfg,
++)
+ from mjlab.asset_zoo.robots.i2rt_yam.yam_constants import (
+   YAM_ACTION_SCALE as YAM_ACTION_SCALE,
+ )
+ from mjlab.asset_zoo.robots.i2rt_yam.yam_constants import (
+   get_yam_robot_cfg as get_yam_robot_cfg,
+ )
++from mjlab.asset_zoo.robots.little_white.little_white_constants import (
++  LITTLE_WHITE_ACTION_SCALE as LITTLE_WHITE_ACTION_SCALE,
++)
++from mjlab.asset_zoo.robots.little_white.little_white_constants import (
++  LITTLE_WHITE_JOINT_NAMES as LITTLE_WHITE_JOINT_NAMES,
++)
++from mjlab.asset_zoo.robots.little_white.little_white_constants import (
++  get_little_white_robot_cfg as get_little_white_robot_cfg,
++)
+ from mjlab.asset_zoo.robots.pineapple_v2.pineapple_v2_constants import (
+   get_pineapple_v2_robot_cfg as get_pineapple_v2_robot_cfg,
+ )
+diff --git a/src/mjlab/asset_zoo/robots/unitree_go1/__init__.py b/src/mjlab/asset_zoo/robots/unitree_go1/__init__.py
+index 0695b41..8b2b141 100644
+--- a/src/mjlab/asset_zoo/robots/unitree_go1/__init__.py
++++ b/src/mjlab/asset_zoo/robots/unitree_go1/__init__.py
+@@ -1 +1,3 @@
+ """Unitree Go1 quadruped."""
++
++from .go1_constants import GO1_SIM2SIM_XML as GO1_SIM2SIM_XML
+diff --git a/src/mjlab/asset_zoo/robots/unitree_go1/go1_constants.py b/src/mjlab/asset_zoo/robots/unitree_go1/go1_constants.py
+index 9a5b770..f639916 100644
+--- a/src/mjlab/asset_zoo/robots/unitree_go1/go1_constants.py
++++ b/src/mjlab/asset_zoo/robots/unitree_go1/go1_constants.py
+@@ -19,6 +19,9 @@ GO1_XML: Path = (
+ )
+ assert GO1_XML.exists()
+ 
++GO1_SIM2SIM_XML: Path = GO1_XML.parent / "sim2sim" / "scene.xml"
++assert GO1_SIM2SIM_XML.exists()
++
+ 
+ def get_spec() -> mujoco.MjSpec:
+   return mujoco.MjSpec.from_file(str(GO1_XML))
+diff --git a/src/mjlab/asset_zoo/robots/unitree_go1/xmls/go1.xml b/src/mjlab/asset_zoo/robots/unitree_go1/xmls/go1.xml
+index cc6cacb..5e94e14 100644
+--- a/src/mjlab/asset_zoo/robots/unitree_go1/xmls/go1.xml
++++ b/src/mjlab/asset_zoo/robots/unitree_go1/xmls/go1.xml
+@@ -7,7 +7,8 @@
+         <geom type="mesh" contype="0" conaffinity="0" group="2" material="dark"/>
+       </default>
+       <default class="collision">
+-        <geom group="3" type="capsule" contype="1" conaffinity="1"/>
++        <geom group="3" type="capsule" contype="1" conaffinity="1"
++          condim="1" solref="0.01 1"/>
+         <default class="thigh1">
+           <geom size="0.015" fromto="-0.02 0 0 -0.02 0 -0.16"/>
+         </default>
+@@ -24,7 +25,8 @@
+           <geom size="0.01" fromto="0.02 0 -0.13 0 0 -0.2"/>
+         </default>
+         <default class="foot">
+-          <geom type="sphere" size="0.023" pos="0 0 -0.213"/>
++          <geom type="sphere" size="0.023" pos="0 0 -0.213"
++            condim="6" priority="1" friction="1 0.005 0.0005"/>
+         </default>
+       </default>
+     </default>
+@@ -58,13 +60,15 @@
+       <body name="FR_hip" pos="0.1881 -0.04675 0">
+         <inertial pos="-0.0049166 0.00762615 -8.865e-05" quat="0.507341 0.514169 0.495027 0.482891" mass="0.68"
+           diaginertia="0.000734064 0.000468438 0.000398719"/>
+-        <joint name="FR_hip_joint" axis="1 0 0" range="-0.863 0.863"/>
++        <joint name="FR_hip_joint" axis="1 0 0" range="-0.863 0.863"
++          armature="0.004026312"/>
+         <geom class="visual" mesh="hip" quat="1 0 0 0"/>
+         <geom name="FR_hip_collision" class="collision" type="capsule" fromto="0 -0.02 0 0 -0.04 0" size="0.05"/>
+         <body name="FR_thigh" pos="0 -0.08 0">
+           <inertial pos="-0.00304722 0.019315 -0.0305004" quat="0.65243 -0.0272313 0.0775126 0.753383" mass="1.009"
+             diaginertia="0.00478717 0.00460903 0.000709268"/>
+-          <joint name="FR_thigh_joint" axis="0 1 0" range="-0.686 4.501"/>
++          <joint name="FR_thigh_joint" axis="0 1 0" range="-0.686 4.501"
++            armature="0.004026312"/>
+           <geom class="visual" mesh="thigh_mirror"/>
+           <geom name="FR_thigh_collision1" class="thigh1"/>
+           <geom name="FR_thigh_collision2" class="thigh2"/>
+@@ -72,7 +76,8 @@
+           <body name="FR_calf" pos="0 0 -0.213">
+             <inertial pos="0.00429862 0.000976676 -0.146197" quat="0.691246 0.00357467 0.00511118 0.722592"
+               mass="0.195862" diaginertia="0.00149767 0.00148468 3.58427e-05"/>
+-            <joint name="FR_calf_joint" axis="0 1 0" range="-2.818 -0.888"/>
++            <joint name="FR_calf_joint" axis="0 1 0" range="-2.818 -0.888"
++              armature="0.009059202"/>
+             <geom class="visual" mesh="calf"/>
+             <geom name="FR_calf_collision1" class="calf1"/>
+             <geom name="FR_calf_collision2" class="calf2"/>
+@@ -84,13 +89,15 @@
+       <body name="FL_hip" pos="0.1881 0.04675 0">
+         <inertial pos="-0.0049166 -0.00762615 -8.865e-05" quat="0.482891 0.495027 0.514169 0.507341" mass="0.68"
+           diaginertia="0.000734064 0.000468438 0.000398719"/>
+-        <joint name="FL_hip_joint" axis="1 0 0" range="-0.863 0.863"/>
++        <joint name="FL_hip_joint" axis="1 0 0" range="-0.863 0.863"
++          armature="0.004026312"/>
+         <geom class="visual" mesh="hip"/>
+         <geom name="FL_hip_collision" class="collision" type="capsule" fromto="0 0.02 0 0 0.04 0" size="0.05"/>
+         <body name="FL_thigh" pos="0 0.08 0">
+           <inertial pos="-0.00304722 -0.019315 -0.0305004" quat="0.753383 0.0775126 -0.0272313 0.65243" mass="1.009"
+             diaginertia="0.00478717 0.00460903 0.000709268"/>
+-          <joint name="FL_thigh_joint" axis="0 1 0" range="-0.686 4.501"/>
++          <joint name="FL_thigh_joint" axis="0 1 0" range="-0.686 4.501"
++            armature="0.004026312"/>
+           <geom class="visual" mesh="thigh"/>
+           <geom name="FL_thigh_collision1" class="thigh1"/>
+           <geom name="FL_thigh_collision2" class="thigh2"/>
+@@ -98,7 +105,8 @@
+           <body name="FL_calf" pos="0 0 -0.213">
+             <inertial pos="0.00429862 0.000976676 -0.146197" quat="0.691246 0.00357467 0.00511118 0.722592"
+               mass="0.195862" diaginertia="0.00149767 0.00148468 3.58427e-05"/>
+-            <joint name="FL_calf_joint" axis="0 1 0" range="-2.818 -0.888"/>
++            <joint name="FL_calf_joint" axis="0 1 0" range="-2.818 -0.888"
++              armature="0.009059202"/>
+             <geom class="visual" mesh="calf"/>
+             <geom name="FL_calf_collision1" class="calf1"/>
+             <geom name="FL_calf_collision2" class="calf2"/>
+@@ -110,13 +118,15 @@
+       <body name="RR_hip" pos="-0.1881 -0.04675 0">
+         <inertial pos="0.0049166 0.00762615 -8.865e-05" quat="0.495027 0.482891 0.507341 0.514169" mass="0.68"
+           diaginertia="0.000734064 0.000468438 0.000398719"/>
+-        <joint name="RR_hip_joint" axis="1 0 0" range="-0.863 0.863"/>
++        <joint name="RR_hip_joint" axis="1 0 0" range="-0.863 0.863"
++          armature="0.004026312"/>
+         <geom class="visual" quat="0 0 0 -1" mesh="hip"/>
+         <geom name="RR_hip_collision" class="collision" type="capsule" fromto="0 -0.02 0 0 -0.04 0" size="0.05"/>
+         <body name="RR_thigh" pos="0 -0.08 0">
+           <inertial pos="-0.00304722 0.019315 -0.0305004" quat="0.65243 -0.0272313 0.0775126 0.753383" mass="1.009"
+             diaginertia="0.00478717 0.00460903 0.000709268"/>
+-          <joint name="RR_thigh_joint" axis="0 1 0" range="-0.686 4.501"/>
++          <joint name="RR_thigh_joint" axis="0 1 0" range="-0.686 4.501"
++            armature="0.004026312"/>
+           <geom class="visual" mesh="thigh_mirror"/>
+           <geom name="RR_thigh_collision1" class="thigh1"/>
+           <geom name="RR_thigh_collision2" class="thigh2"/>
+@@ -124,7 +134,8 @@
+           <body name="RR_calf" pos="0 0 -0.213">
+             <inertial pos="0.00429862 0.000976676 -0.146197" quat="0.691246 0.00357467 0.00511118 0.722592"
+               mass="0.195862" diaginertia="0.00149767 0.00148468 3.58427e-05"/>
+-            <joint name="RR_calf_joint" axis="0 1 0" range="-2.818 -0.888"/>
++            <joint name="RR_calf_joint" axis="0 1 0" range="-2.818 -0.888"
++              armature="0.009059202"/>
+             <geom class="visual" mesh="calf"/>
+             <geom name="RR_calf_collision1" class="calf1"/>
+             <geom name="RR_calf_collision2" class="calf2"/>
+@@ -136,13 +147,15 @@
+       <body name="RL_hip" pos="-0.1881 0.04675 0">
+         <inertial pos="0.0049166 -0.00762615 -8.865e-05" quat="0.514169 0.507341 0.482891 0.495027" mass="0.68"
+           diaginertia="0.000734064 0.000468438 0.000398719"/>
+-        <joint name="RL_hip_joint" axis="1 0 0" range="-0.863 0.863"/>
++        <joint name="RL_hip_joint" axis="1 0 0" range="-0.863 0.863"
++          armature="0.004026312"/>
+         <geom class="visual" quat="0 0 1 0" mesh="hip"/>
+         <geom name="RL_hip_collision" class="collision" type="capsule" fromto="0 0.02 0 0 0.04 0" size="0.05"/>
+         <body name="RL_thigh" pos="0 0.08 0">
+           <inertial pos="-0.00304722 -0.019315 -0.0305004" quat="0.753383 0.0775126 -0.0272313 0.65243" mass="1.009"
+             diaginertia="0.00478717 0.00460903 0.000709268"/>
+-          <joint name="RL_thigh_joint" axis="0 1 0" range="-0.686 4.501"/>
++          <joint name="RL_thigh_joint" axis="0 1 0" range="-0.686 4.501"
++            armature="0.004026312"/>
+           <geom class="visual" mesh="thigh"/>
+           <geom name="RL_thigh_collision1" class="thigh1"/>
+           <geom name="RL_thigh_collision2" class="thigh2"/>
+@@ -150,7 +163,8 @@
+           <body name="RL_calf" pos="0 0 -0.213">
+             <inertial pos="0.00429862 0.000976676 -0.146197" quat="0.691246 0.00357467 0.00511118 0.722592"
+               mass="0.195862" diaginertia="0.00149767 0.00148468 3.58427e-05"/>
+-            <joint name="RL_calf_joint" axis="0 1 0" range="-2.818 -0.888"/>
++            <joint name="RL_calf_joint" axis="0 1 0" range="-2.818 -0.888"
++              armature="0.009059202"/>
+             <geom class="visual" mesh="calf"/>
+             <geom name="RL_calf_collision1" class="calf1"/>
+             <geom name="RL_calf_collision2" class="calf2"/>
+diff --git a/src/mjlab/envs/mdp/metrics.py b/src/mjlab/envs/mdp/metrics.py
+index 09f956f..28d4dd9 100644
+--- a/src/mjlab/envs/mdp/metrics.py
++++ b/src/mjlab/envs/mdp/metrics.py
+@@ -4,10 +4,36 @@ from typing import TYPE_CHECKING
+ 
+ import torch
+ 
++from mjlab.entity import Entity
++from mjlab.managers.scene_entity_config import SceneEntityCfg
++from mjlab.sensor import ContactSensor
++from mjlab.utils.lab_api.math import quat_apply_inverse
++
+ if TYPE_CHECKING:
+   from mjlab.envs import ManagerBasedRlEnv
+ 
+ 
++_DEFAULT_ASSET_CFG = SceneEntityCfg("robot")
++
++
++def mean_action_magnitude(env: ManagerBasedRlEnv) -> torch.Tensor:
++  """Mean absolute action magnitude after the training safety bound."""
++  return torch.mean(torch.abs(env.action_manager.action), dim=-1)
++
++
++def action_saturation(env: ManagerBasedRlEnv, threshold: float = 0.98) -> torch.Tensor:
++  """Fraction of action dimensions at the policy-output boundary."""
++  if not 0.0 < threshold <= 1.0:
++    raise ValueError("threshold must be in (0, 1]")
++  return torch.mean((torch.abs(env.action_manager.action) >= threshold).float(), dim=-1)
++
++
++def mean_action_rate(env: ManagerBasedRlEnv) -> torch.Tensor:
++  """Mean absolute first difference of the policy actions."""
++  action_rate = env.action_manager.action - env.action_manager.prev_action
++  return torch.mean(torch.abs(action_rate), dim=-1)
++
++
+ def mean_action_acc(env: ManagerBasedRlEnv) -> torch.Tensor:
+   """Mean absolute action acceleration.
+ 
+@@ -23,3 +49,47 @@ def mean_action_acc(env: ManagerBasedRlEnv) -> torch.Tensor:
+     + env.action_manager.prev_prev_action
+   )
+   return torch.mean(torch.abs(action_acc), dim=-1)  # (B,)
++
++
++def root_tilt_angle(
++  env: ManagerBasedRlEnv,
++  asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
++) -> torch.Tensor:
++  """Root tilt from world up in radians."""
++  asset: Entity = env.scene[asset_cfg.name]
++  projected_gravity = quat_apply_inverse(
++    asset.data.root_link_quat_w, asset.data.gravity_vec_w
++  )
++  return torch.acos(torch.clamp(-projected_gravity[:, 2], min=-1.0, max=1.0))
++
++
++def diagonal_support(
++  env: ManagerBasedRlEnv,
++  sensor_name: str,
++  command_name: str,
++  command_threshold: float = 0.1,
++) -> torch.Tensor:
++  """Report the fraction of active steps using diagonal two-foot support.
++
++  The contact sensor must list feet as FL, FR, RL, RR.  This is diagnostic only:
++  it measures an ANYmal-like diagonal support pattern without rewarding it.
++  """
++  sensor: ContactSensor = env.scene[sensor_name]
++  found = sensor.data.found
++  assert found is not None
++  if found.shape[1] != 4:
++    raise ValueError("diagonal_support requires exactly four foot contacts")
++
++  contact = found > 0
++  front_left, front_right, rear_left, rear_right = contact.unbind(dim=1)
++  diagonal = (
++    (front_left == rear_right)
++    & (front_right == rear_left)
++    & (front_left != front_right)
++  )
++  command = env.command_manager.get_command(command_name)
++  assert command is not None, f"Command '{command_name}' not found."
++  active = (
++    torch.linalg.vector_norm(command[:, :2], dim=1) + torch.abs(command[:, 2])
++  ) > command_threshold
++  return (diagonal & active).float()
+diff --git a/src/mjlab/rl/exporter_utils.py b/src/mjlab/rl/exporter_utils.py
+index 7ee4aad..7dcf557 100644
+--- a/src/mjlab/rl/exporter_utils.py
++++ b/src/mjlab/rl/exporter_utils.py
+@@ -32,7 +32,9 @@ def list_to_csv_str(
+ 
+ 
+ def get_base_metadata(
+-  env: ManagerBasedRlEnv, run_path: str
++  env: ManagerBasedRlEnv,
++  run_path: str,
++  action_clip: float | None = None,
+ ) -> dict[str, list | str | float]:
+   """Get base metadata common to all RL policy exports.
+ 
+@@ -87,7 +89,7 @@ def get_base_metadata(
+     observation_term_flatten_history_dim.append(cfg.flatten_history_dim)
+     observation_term_history_length.append(cfg.history_length)
+ 
+-  return {
++  metadata: dict[str, list | str | float] = {
+     "run_path": run_path,
+     "joint_names": list(robot.joint_names),
+     "joint_stiffness": joint_stiffness.tolist(),
+@@ -103,6 +105,9 @@ def get_base_metadata(
+     if isinstance(joint_action._scale, torch.Tensor)
+     else joint_action._scale,
+   }
++  if action_clip is not None:
++    metadata["action_clip"] = action_clip
++  return metadata
+ 
+ 
+ def attach_metadata_to_onnx(
+diff --git a/src/mjlab/tasks/velocity/mdp/curriculums.py b/src/mjlab/tasks/velocity/mdp/curriculums.py
+index d4db7eb..3db0c6c 100644
+--- a/src/mjlab/tasks/velocity/mdp/curriculums.py
++++ b/src/mjlab/tasks/velocity/mdp/curriculums.py
+@@ -24,6 +24,39 @@ class VelocityStage(TypedDict):
+   ang_vel_z: tuple[float, float] | None
+ 
+ 
++class PushStage(TypedDict):
++  step: int
++  interval_range_s: tuple[float, float]
++  velocity_range: dict[str, tuple[float, float]]
++
++
++def push_event_curriculum(
++  env: ManagerBasedRlEnv,
++  env_ids: torch.Tensor | slice,
++  event_name: str,
++  stages: list[PushStage],
++) -> dict[str, torch.Tensor]:
++  """Increase push frequency and strength only after locomotion is learned."""
++  del env_ids  # Global event configuration, not per-environment state.
++  event_cfg = env.event_manager.get_term_cfg(event_name)
++  for stage in stages:
++    if env.common_step_counter >= stage["step"]:
++      event_cfg.interval_range_s = stage["interval_range_s"]
++      event_cfg.params["velocity_range"] = stage["velocity_range"]
++
++  assert event_cfg.interval_range_s is not None
++  velocity_range = cast(
++    dict[str, tuple[float, float]], event_cfg.params["velocity_range"]
++  )
++  max_velocity = max(
++    abs(bound) for bounds in velocity_range.values() for bound in bounds
++  )
++  return {
++    "interval_min": torch.tensor(event_cfg.interval_range_s[0]),
++    "max_velocity": torch.tensor(max_velocity),
++  }
++
++
+ def terrain_levels_vel(
+   env: ManagerBasedRlEnv,
+   env_ids: torch.Tensor,
+diff --git a/src/mjlab/tasks/velocity/mdp/rewards.py b/src/mjlab/tasks/velocity/mdp/rewards.py
+index 8cba0be..718a03f 100644
+--- a/src/mjlab/tasks/velocity/mdp/rewards.py
++++ b/src/mjlab/tasks/velocity/mdp/rewards.py
+@@ -285,6 +285,219 @@ def feet_air_time(
+   return reward
+ 
+ 
++def feet_air_time_at_touchdown(
++  env: ManagerBasedRlEnv,
++  sensor_name: str,
++  threshold: float,
++  command_name: str | None = None,
++  command_threshold: float = 0.1,
++) -> torch.Tensor:
++  """Reward completed swing duration when each foot touches down.
++
++  This is the phase-free formulation used by the standard ANYmal velocity task:
++  ``last_air_time - threshold`` is paid once on first contact. Short, chattering
++  steps are therefore negative, while sufficiently long swings are positive.
++  The existing :func:`feet_air_time` instead rewards every frame inside an
++  air-time interval and is retained for tasks that rely on that behavior.
++  """
++  sensor: ContactSensor = env.scene[sensor_name]
++  last_air_time = sensor.data.last_air_time
++  assert last_air_time is not None, (
++    "feet_air_time_at_touchdown requires track_air_time=True"
++  )
++  first_contact = sensor.compute_first_contact(dt=env.step_dt)
++  reward = torch.sum((last_air_time - threshold) * first_contact.float(), dim=1)
++
++  num_landings = torch.sum(first_contact.float())
++  mean_air_time = torch.sum(last_air_time * first_contact.float()) / torch.clamp(
++    num_landings, min=1
++  )
++  env.extras["log"]["Metrics/touchdown_air_time_mean"] = mean_air_time
++
++  if command_name is not None:
++    command = env.command_manager.get_command(command_name)
++    assert command is not None, f"Command '{command_name}' not found."
++    command_magnitude = torch.linalg.norm(command[:, :2], dim=1) + torch.abs(
++      command[:, 2]
++    )
++    reward *= (command_magnitude > command_threshold).float()
++  return reward
++
++
++def touchdown_impact(
++  env: ManagerBasedRlEnv,
++  sensor_name: str,
++  force_threshold: float = 80.0,
++  force_scale: float = 80.0,
++  max_penalty: float = 25.0,
++) -> torch.Tensor:
++  """Penalize excessive vertical force at touchdown.
++
++  The maximum vertical force from the sensor history is used for each foot, so
++  impacts that occur between policy updates are not lost.  Normal support below
++  ``force_threshold`` is free; only the normalized squared excess is penalized.
++  The per-environment cost is capped to keep contact outliers from destabilizing
++  value learning.
++  """
++  if force_threshold < 0.0:
++    raise ValueError("force_threshold must be non-negative")
++  if force_scale <= 0.0:
++    raise ValueError("force_scale must be positive")
++  if max_penalty <= 0.0:
++    raise ValueError("max_penalty must be positive")
++
++  contact_sensor: ContactSensor = env.scene[sensor_name]
++  sensor_data = contact_sensor.data
++  assert sensor_data.force is not None
++  forces = sensor_data.force_history
++  if forces is None:
++    forces = sensor_data.force.unsqueeze(2)  # [B, N, 1, 3]
++
++  peak_vertical = torch.amax(torch.abs(forces[..., 2]), dim=-1)  # [B, N]
++  first_contact = contact_sensor.compute_first_contact(dt=env.step_dt)
++  excess = torch.clamp(peak_vertical - force_threshold, min=0.0) / force_scale
++  cost = torch.sum(torch.square(excess) * first_contact.float(), dim=1)
++
++  landed = first_contact.float()
++  num_landings = torch.sum(landed)
++  mean_peak_force = torch.sum(peak_vertical * landed) / torch.clamp(num_landings, min=1)
++  env.extras["log"]["Metrics/peak_landing_force_mean"] = mean_peak_force
++  return torch.clamp(cost, max=max_penalty)
++
++
++def touchdown_tangential_impact(
++  env: ManagerBasedRlEnv,
++  sensor_name: str,
++  max_horizontal_ratio: float = 0.4,
++  force_scale: float = 40.0,
++  max_penalty: float = 25.0,
++) -> torch.Tensor:
++  """Penalize sticky horizontal impulses only when a foot touches down.
++
++  Propulsive contact below ``max_horizontal_ratio * |Fz|`` is free.  For each
++  foot, the worst excess over the sensor-history window is normalized, squared,
++  gated on first contact, and capped.  This targets high-friction trip impulses
++  without suppressing ordinary stance forces.
++  """
++  if max_horizontal_ratio < 0.0:
++    raise ValueError("max_horizontal_ratio must be non-negative")
++  if force_scale <= 0.0:
++    raise ValueError("force_scale must be positive")
++  if max_penalty <= 0.0:
++    raise ValueError("max_penalty must be positive")
++
++  contact_sensor: ContactSensor = env.scene[sensor_name]
++  sensor_data = contact_sensor.data
++  assert sensor_data.force is not None
++  forces = sensor_data.force_history
++  if forces is None:
++    forces = sensor_data.force.unsqueeze(2)  # [B, N, 1, 3]
++
++  horizontal = torch.linalg.vector_norm(forces[..., :2], dim=-1)
++  vertical = torch.abs(forces[..., 2])
++  excess = torch.clamp(horizontal - max_horizontal_ratio * vertical, min=0.0)
++  peak_excess = torch.amax(excess, dim=-1) / force_scale  # [B, N]
++  peak_horizontal = torch.amax(horizontal, dim=-1)  # [B, N]
++  first_contact = contact_sensor.compute_first_contact(dt=env.step_dt)
++  cost = torch.sum(torch.square(peak_excess) * first_contact.float(), dim=1)
++
++  landed = first_contact.float()
++  num_landings = torch.sum(landed)
++  mean_peak_horizontal = torch.sum(peak_horizontal * landed) / torch.clamp(
++    num_landings, min=1
++  )
++  env.extras["log"]["Metrics/peak_touchdown_tangential_force_mean"] = (
++    mean_peak_horizontal
++  )
++  return torch.clamp(cost, max=max_penalty)
++
++
++def root_tilt_barrier(
++  env: ManagerBasedRlEnv,
++  free_angle: float = 0.261799,
++  angle_scale: float = 0.261799,
++  max_penalty: float = 25.0,
++  asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
++) -> torch.Tensor:
++  """Penalize tilt beyond a free recovery margin with a bounded barrier.
++
++  The ordinary flat-orientation cost is deliberately gentle near upright and
++  does not strongly distinguish a recoverable lean from an imminent fall. This
++  term is zero through ``free_angle`` (15 degrees by default), then grows with
++  the squared normalized excess. It teaches active recovery under pushes while
++  leaving the normal gait's roll and pitch unmodified.
++  """
++  if free_angle < 0.0:
++    raise ValueError("free_angle must be non-negative")
++  if angle_scale <= 0.0:
++    raise ValueError("angle_scale must be positive")
++  if max_penalty <= 0.0:
++    raise ValueError("max_penalty must be positive")
++
++  asset: Entity = env.scene[asset_cfg.name]
++  projected_gravity = asset.data.projected_gravity_b
++  tilt = torch.acos(torch.clamp(-projected_gravity[:, 2], min=-1.0, max=1.0))
++  excess = torch.clamp(tilt - free_angle, min=0.0) / angle_scale
++  return torch.clamp(torch.square(excess), max=max_penalty)
++
++
++class touchdown_foot_velocity:
++  """Penalize residual horizontal swing velocity immediately before touchdown.
++
++  High-friction ground can stop a foot almost instantly, so the velocity after
++  contact may be near zero even though the resulting impulse tips the robot.
++  This stateful term caches the foot-site velocity from the previous policy
++  step and charges its thresholded magnitude only when the contact sensor
++  reports a new landing.  The cost is capped to keep isolated bad contacts from
++  destabilizing value learning.
++  """
++
++  def __init__(self, cfg: RewardTermCfg, env: ManagerBasedRlEnv):
++    asset_cfg: SceneEntityCfg = cfg.params["asset_cfg"]
++    asset: Entity = env.scene[asset_cfg.name]
++    current_velocity = asset.data.site_lin_vel_w[:, asset_cfg.site_ids, :2]
++    self.previous_foot_velocity = torch.zeros_like(current_velocity)
++
++  def reset(self, env_ids: torch.Tensor | slice | None = None) -> None:
++    if env_ids is None:
++      env_ids = slice(None)
++    self.previous_foot_velocity[env_ids] = 0.0
++
++  def __call__(
++    self,
++    env: ManagerBasedRlEnv,
++    sensor_name: str,
++    speed_threshold: float = 0.2,
++    speed_scale: float = 0.5,
++    max_penalty: float = 25.0,
++    asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
++  ) -> torch.Tensor:
++    if speed_threshold < 0.0:
++      raise ValueError("speed_threshold must be non-negative")
++    if speed_scale <= 0.0:
++      raise ValueError("speed_scale must be positive")
++    if max_penalty <= 0.0:
++      raise ValueError("max_penalty must be positive")
++
++    asset: Entity = env.scene[asset_cfg.name]
++    contact_sensor: ContactSensor = env.scene[sensor_name]
++    current_velocity = asset.data.site_lin_vel_w[:, asset_cfg.site_ids, :2]
++    previous_speed = torch.linalg.vector_norm(self.previous_foot_velocity, dim=-1)
++    first_contact = contact_sensor.compute_first_contact(dt=env.step_dt)
++
++    excess = torch.clamp(previous_speed - speed_threshold, min=0.0) / speed_scale
++    landed = first_contact.float()
++    cost = torch.sum(torch.square(excess) * landed, dim=1)
++    num_landings = torch.sum(landed)
++    mean_touchdown_speed = torch.sum(previous_speed * landed) / torch.clamp(
++      num_landings, min=1
++    )
++    env.extras["log"]["Metrics/touchdown_foot_xy_speed_mean"] = mean_touchdown_speed
++
++    self.previous_foot_velocity.copy_(current_velocity)
++    return torch.clamp(cost, max=max_penalty)
++
++
+ def feet_clearance(
+   env: ManagerBasedRlEnv,
+   target_height: float,
+@@ -488,6 +701,44 @@ def soft_landing(
+   return cost
+ 
+ 
++def feet_tangential_contact_force(
++  env: ManagerBasedRlEnv,
++  sensor_name: str,
++  max_horizontal_ratio: float = 0.6,
++  force_scale: float = 50.0,
++) -> torch.Tensor:
++  """Penalize excessive horizontal foot force relative to vertical support.
++
++  On high-friction ground, a foot with residual swing velocity can stick at
++  touchdown and turn its horizontal momentum into a large pitch/roll impulse.
++  Ordinary slip costs do not see this failure because the foot is not sliding.
++  This term leaves normal propulsive contact below ``max_horizontal_ratio``
++  untouched and applies a squared cost only to the excess. When contact-force
++  history is available, the worst substep in the policy interval is used so a
++  short impact cannot disappear before the reward is evaluated.
++
++  The sensor force must be expressed in the world frame, as it is for a
++  ``ContactSensorCfg`` using ``reduce="netforce"``.
++  """
++  if max_horizontal_ratio < 0.0:
++    raise ValueError("max_horizontal_ratio must be non-negative")
++  if force_scale <= 0.0:
++    raise ValueError("force_scale must be positive")
++
++  contact_sensor: ContactSensor = env.scene[sensor_name]
++  sensor_data = contact_sensor.data
++  assert sensor_data.force is not None
++  forces = sensor_data.force_history
++  if forces is None:
++    forces = sensor_data.force.unsqueeze(2)  # [B, N, 1, 3]
++
++  horizontal = torch.linalg.vector_norm(forces[..., :2], dim=-1)
++  vertical = torch.abs(forces[..., 2])
++  excess = torch.clamp(horizontal - max_horizontal_ratio * vertical, min=0.0)
++  cost_per_substep = torch.sum(torch.square(excess / force_scale), dim=1)
++  return torch.amax(cost_per_substep, dim=-1)
++
++
+ class variable_posture:
+   """Penalize deviation from default pose with speed-dependent tolerance.
+ 
+@@ -663,6 +914,46 @@ def joint_deviation_l1(
+   return torch.sum(torch.abs(angle), dim=1)
+ 
+ 
++def stand_still_joint_deviation_l1(
++  env: ManagerBasedRlEnv,
++  command_name: str,
++  command_threshold: float = 0.06,
++  command_dim: int = 2,
++  asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
++) -> torch.Tensor:
++  """Penalize deviation from the default pose only for near-zero commands."""
++  command = env.command_manager.get_command(command_name)
++  assert command is not None, f"Command '{command_name}' not found."
++  is_standing = torch.norm(command[:, :command_dim], dim=1) < command_threshold
++  return joint_deviation_l1(env, asset_cfg) * is_standing.float()
++
++
++def air_time_variance_penalty(
++  env: ManagerBasedRlEnv,
++  sensor_name: str,
++) -> torch.Tensor:
++  """Penalize unequal air and contact durations across the feet."""
++  sensor: ContactSensor = env.scene[sensor_name]
++  last_air_time = sensor.data.last_air_time
++  last_contact_time = sensor.data.last_contact_time
++  assert last_air_time is not None and last_contact_time is not None, (
++    "air_time_variance_penalty requires track_air_time=True"
++  )
++  return torch.var(torch.clamp(last_air_time, max=0.5), dim=1) + torch.var(
++    torch.clamp(last_contact_time, max=0.5), dim=1
++  )
++
++
++def base_height_l2(
++  env: ManagerBasedRlEnv,
++  target_height: float,
++  asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
++) -> torch.Tensor:
++  """Penalize squared base-height error on flat terrain."""
++  asset: Entity = env.scene[asset_cfg.name]
++  return torch.square(asset.data.root_link_pos_w[:, 2] - target_height)
++
++
+ class joint_align:
+   """Penalize misalignment between a pair of (e.g. left/right) joints.
+ 
+diff --git a/src/mjlab/tasks/velocity/rl/runner.py b/src/mjlab/tasks/velocity/rl/runner.py
+index de3de68..ef2e446 100644
+--- a/src/mjlab/tasks/velocity/rl/runner.py
++++ b/src/mjlab/tasks/velocity/rl/runner.py
+@@ -21,7 +21,11 @@ class VelocityOnPolicyRunner(MjlabOnPolicyRunner):
+         if self.logger.logger_type in ("wandb", "WandbLogWriter") and wandb.run
+         else "local"
+       )  # type: ignore[assignment]
+-      metadata = get_base_metadata(self.env.unwrapped, run_name)
++      metadata = get_base_metadata(
++        self.env.unwrapped,
++        run_name,
++        self.env.clip_actions,
++      )
+       attach_metadata_to_onnx(str(onnx_path), metadata)
+       if (
+         self.logger.logger_type in ("wandb", "WandbLogWriter")
+diff --git a/tests/test_asset_zoo.py b/tests/test_asset_zoo.py
+index 6be2647..149ee00 100644
+--- a/tests/test_asset_zoo.py
++++ b/tests/test_asset_zoo.py
+@@ -1,15 +1,22 @@
+ import mujoco
+ import pytest
+ 
+-from mjlab.asset_zoo.robots import get_g1_robot_cfg, get_go1_robot_cfg
++from mjlab.asset_zoo.robots import (
++  get_big_reddog_plus_robot_cfg,
++  get_g1_robot_cfg,
++  get_go1_robot_cfg,
++  get_little_white_robot_cfg,
++)
+ from mjlab.entity import Entity
+ 
+ 
+ @pytest.mark.parametrize(
+   "robot_name,robot_cfg_fn",
+   [
++    ("BigRedDog Plus", get_big_reddog_plus_robot_cfg),
+     ("G1", get_g1_robot_cfg),
+     ("GO1", get_go1_robot_cfg),
++    ("Little White", get_little_white_robot_cfg),
+   ],
+ )
+ def test_robot_compiles_parametrized(robot_name: str, robot_cfg_fn) -> None:
+diff --git a/tests/test_envs_curriculums.py b/tests/test_envs_curriculums.py
+index 477b131..9449917 100644
+--- a/tests/test_envs_curriculums.py
++++ b/tests/test_envs_curriculums.py
+@@ -9,6 +9,7 @@ from mjlab.envs.mdp.curriculums import reward_curriculum, termination_curriculum
+ from mjlab.managers.curriculum_manager import CurriculumTermCfg
+ from mjlab.managers.reward_manager import RewardTermCfg
+ from mjlab.managers.termination_manager import TerminationTermCfg
++from mjlab.tasks.velocity.mdp.curriculums import PushStage, push_event_curriculum
+ 
+ 
+ def _reward_func(env):
+@@ -120,6 +121,37 @@ def test_step_zero_applies_immediately():
+   assert rc.weight == pytest.approx(9.0)
+ 
+ 
++def test_push_event_curriculum_applies_latest_stage():
++  event_cfg = Mock()
++  event_cfg.interval_range_s = (5.0, 10.0)
++  event_cfg.params = {"velocity_range": {"x": (-0.5, 0.5), "y": (-0.5, 0.5)}}
++  env = Mock()
++  env.common_step_counter = 24_000
++  env.event_manager.get_term_cfg.return_value = event_cfg
++  stages: list[PushStage] = [
++    {
++      "step": 0,
++      "interval_range_s": (5.0, 10.0),
++      "velocity_range": {"x": (-0.5, 0.5), "y": (-0.5, 0.5)},
++    },
++    {
++      "step": 24_000,
++      "interval_range_s": (3.0, 6.0),
++      "velocity_range": {"x": (-0.75, 0.75), "y": (-0.75, 0.75)},
++    },
++  ]
++
++  state = push_event_curriculum(env, slice(None), "push_robot", stages)
++
++  assert event_cfg.interval_range_s == (3.0, 6.0)
++  assert event_cfg.params["velocity_range"] == {
++    "x": (-0.75, 0.75),
++    "y": (-0.75, 0.75),
++  }
++  assert state["interval_min"].item() == pytest.approx(3.0)
++  assert state["max_velocity"].item() == pytest.approx(0.75)
++
++
+ # Reward: params
+ 
+ 
+diff --git a/tests/test_go1_constants.py b/tests/test_go1_constants.py
+index bcf16ea..7a7d8e6 100644
+--- a/tests/test_go1_constants.py
++++ b/tests/test_go1_constants.py
+@@ -21,6 +21,11 @@ def go1_model(go1_entity: Entity) -> mujoco.MjModel:
+   return go1_entity.spec.compile()
+ 
+ 
++@pytest.fixture(scope="module")
++def go1_sim2sim_model() -> mujoco.MjModel:
++  return mujoco.MjModel.from_xml_path(str(go1_constants.GO1_SIM2SIM_XML))
++
++
+ # fmt: off
+ @pytest.mark.parametrize(
+   "actuator_config,stiffness,damping",
+@@ -93,3 +98,61 @@ def test_go1_entity_creation(go1_entity) -> None:
+   assert go1_entity.num_joints == 12
+   assert go1_entity.is_actuated
+   assert not go1_entity.is_fixed_base
++
++
++def test_sim2sim_scene(go1_entity: Entity, go1_sim2sim_model: mujoco.MjModel) -> None:
++  model = go1_sim2sim_model
++  assert model.nu == len(go1_entity.joint_names)
++  assert model.nkey == 1
++
++  actuator_joint_names = [
++    model.joint(model.actuator_trnid[actuator_id, 0]).name
++    for actuator_id in range(model.nu)
++  ]
++  assert actuator_joint_names == list(go1_entity.joint_names)
++
++  expected_joint_pos = go1_constants.INIT_STATE.joint_pos
++  assert expected_joint_pos is not None
++  expected_values = resolve_expr(expected_joint_pos, go1_entity.joint_names, 0.0)
++  key = model.key("home")
++  actual_values = [
++    key.qpos[model.joint(name).qposadr[0]] for name in go1_entity.joint_names
++  ]
++  np.testing.assert_allclose(actual_values, expected_values)
++
++  sensor_types = np.asarray(model.sensor_type)
++  assert np.count_nonzero(sensor_types == mujoco.mjtSensor.mjSENS_JOINTPOS) == 12
++  assert np.count_nonzero(sensor_types == mujoco.mjtSensor.mjSENS_JOINTVEL) == 12
++  for sensor_name in ("imu_quat", "imu_gyro", "imu_lin_vel"):
++    assert model.sensor(sensor_name).id >= 0
++
++  for joint_name in go1_entity.joint_names:
++    joint = model.joint(joint_name)
++    expected_armature = (
++      go1_constants.KNEE_ACTUATOR.reflected_inertia
++      if "calf" in joint_name
++      else go1_constants.HIP_ACTUATOR.reflected_inertia
++    )
++    assert model.dof_armature[joint.dofadr[0]] == pytest.approx(expected_armature)
++
++
++def test_sim2sim_native_position_actuators(
++  go1_sim2sim_model: mujoco.MjModel,
++) -> None:
++  model = go1_sim2sim_model
++  for actuator_id in range(model.nu):
++    actuator = model.actuator(actuator_id)
++    is_calf = "calf" in actuator.name
++    cfg = (
++      go1_constants.GO1_KNEE_ACTUATOR_CFG
++      if is_calf
++      else go1_constants.GO1_HIP_ACTUATOR_CFG
++    )
++    assert actuator.gainprm[0] == pytest.approx(cfg.stiffness)
++    assert actuator.biasprm[1] == pytest.approx(-cfg.stiffness)
++    assert actuator.biasprm[2] == pytest.approx(-cfg.damping)
++    assert cfg.effort_limit is not None
++    np.testing.assert_allclose(
++      actuator.forcerange,
++      (-cfg.effort_limit, cfg.effort_limit),
++    )
+diff --git a/tests/test_rl_exporter.py b/tests/test_rl_exporter.py
+index 1303c6e..21d9818 100644
+--- a/tests/test_rl_exporter.py
++++ b/tests/test_rl_exporter.py
+@@ -214,7 +214,7 @@ def test_get_base_metadata_skips_non_actuated_joints(device):
+   )
+ 
+   env = ManagerBasedRlEnv(cfg=env_cfg, device=device)
+-  metadata = get_base_metadata(env, run_path="dummy/run")
++  metadata = get_base_metadata(env, run_path="dummy/run", action_clip=1.0)
+ 
+   robot = env.scene["robot"]
+ 
+@@ -258,6 +258,7 @@ def test_get_base_metadata_skips_non_actuated_joints(device):
+   assert len(observation_terms_clip) == len(observation_names)
+   # Default clip is [-inf, inf]
+   assert observation_terms_clip[0] == [float("-inf"), float("inf")]
++  assert metadata["action_clip"] == 1.0
+ 
+   env.close()
+ 
+diff --git a/tests/test_velocity_rewards.py b/tests/test_velocity_rewards.py
+index 579bc08..c198f5d 100644
+--- a/tests/test_velocity_rewards.py
++++ b/tests/test_velocity_rewards.py
+@@ -5,12 +5,20 @@ from __future__ import annotations
+ import math
+ from unittest.mock import MagicMock, PropertyMock
+ 
++import pytest
+ import torch
+ 
+ from mjlab.managers.reward_manager import RewardTermCfg
+ from mjlab.managers.scene_entity_config import SceneEntityCfg
+ from mjlab.sensor import RayCastData, RayCastSensor
+-from mjlab.tasks.velocity.mdp.rewards import upright
++from mjlab.tasks.velocity.mdp.rewards import (
++  feet_air_time_at_touchdown,
++  root_tilt_barrier,
++  touchdown_foot_velocity,
++  touchdown_impact,
++  touchdown_tangential_impact,
++  upright,
++)
+ from mjlab.utils.lab_api.math import quat_from_euler_xyz
+ 
+ 
+@@ -188,3 +196,202 @@ def test_batch_consistency():
+   assert r[1].item() > 0.99
+   assert r[2].item() < 0.7
+   assert r[3].item() > 0.99
++
++
++def test_feet_air_time_at_touchdown_rewards_long_steps_and_penalizes_chatter():
++  sensor = MagicMock()
++  sensor.data.last_air_time = torch.tensor(
++    [
++      [0.7, 0.2, 0.8, 0.1],
++      [0.7, 0.2, 0.8, 0.1],
++      [0.1, 0.2, 0.3, 0.4],
++    ]
++  )
++  sensor.compute_first_contact.return_value = torch.tensor(
++    [
++      [True, False, True, False],
++      [True, False, True, False],
++      [True, False, False, False],
++    ]
++  )
++
++  env = MagicMock()
++  env.step_dt = 0.02
++  env.extras = {"log": {}}
++  env.scene.__getitem__ = MagicMock(return_value=sensor)
++  env.command_manager.get_command.return_value = torch.tensor(
++    [
++      [0.5, 0.0, 0.0],
++      [0.0, 0.0, 0.0],
++      [0.0, 0.0, 0.5],
++    ]
++  )
++
++  reward = feet_air_time_at_touchdown(
++    env,
++    sensor_name="feet_ground_contact",
++    threshold=0.5,
++    command_name="twist",
++    command_threshold=0.1,
++  )
++
++  torch.testing.assert_close(reward, torch.tensor([0.5, 0.0, -0.4]))
++  assert env.extras["log"]["Metrics/touchdown_air_time_mean"].item() == pytest.approx(
++    0.62
++  )
++
++
++def _contact_reward_env(
++  force_history: torch.Tensor,
++  first_contact: torch.Tensor,
++):
++  sensor = MagicMock()
++  sensor.data.force_history = force_history
++  sensor.data.force = force_history[:, :, 0]
++  sensor.compute_first_contact.return_value = first_contact
++
++  env = MagicMock()
++  env.step_dt = 0.02
++  env.extras = {"log": {}}
++  env.scene.__getitem__ = MagicMock(return_value=sensor)
++  return env
++
++
++def test_touchdown_impact_uses_history_threshold_and_contact_gate():
++  forces = torch.zeros(2, 2, 4, 3)
++  forces[0, 0, 2, 2] = 160.0  # Peak is between policy observations.
++  forces[0, 1, 1, 2] = 400.0  # Not a new contact, so it must be ignored.
++  forces[1, 0, :, 2] = 79.0  # Below the free-force threshold.
++  first_contact = torch.tensor([[True, False], [True, False]])
++  env = _contact_reward_env(forces, first_contact)
++
++  cost = touchdown_impact(
++    env,
++    sensor_name="feet",
++    force_threshold=80.0,
++    force_scale=80.0,
++    max_penalty=25.0,
++  )
++
++  torch.testing.assert_close(cost, torch.tensor([1.0, 0.0]))
++  assert env.extras["log"]["Metrics/peak_landing_force_mean"].item() == pytest.approx(
++    119.5
++  )
++
++
++def test_touchdown_impact_is_bounded():
++  forces = torch.zeros(1, 4, 4, 3)
++  forces[..., 2] = 10_000.0
++  env = _contact_reward_env(forces, torch.ones(1, 4, dtype=torch.bool))
++
++  cost = touchdown_impact(env, sensor_name="feet", max_penalty=25.0)
++
++  torch.testing.assert_close(cost, torch.tensor([25.0]))
++
++
++def test_touchdown_tangential_impact_uses_ratio_and_is_bounded():
++  forces = torch.zeros(2, 2, 4, 3)
++  forces[0, 0, 3] = torch.tensor([80.0, 0.0, 100.0])
++  forces[0, 1, 2] = torch.tensor([40.0, 0.0, 100.0])
++  forces[1, 0, :, 0] = 10_000.0
++  forces[1, 0, :, 2] = 0.0
++  first_contact = torch.tensor([[True, True], [True, False]])
++  env = _contact_reward_env(forces, first_contact)
++
++  cost = touchdown_tangential_impact(
++    env,
++    sensor_name="feet",
++    max_horizontal_ratio=0.4,
++    force_scale=40.0,
++    max_penalty=25.0,
++  )
++
++  # First foot: ((80 - 0.4 * 100) / 40)^2 = 1; second is at the free ratio.
++  torch.testing.assert_close(cost, torch.tensor([1.0, 25.0]))
++  assert env.extras["log"][
++    "Metrics/peak_touchdown_tangential_force_mean"
++  ].item() == pytest.approx((80.0 + 40.0 + 10_000.0) / 3.0)
++
++
++def test_touchdown_foot_velocity_uses_previous_step_and_contact_gate():
++  asset = MagicMock()
++  asset.data.site_lin_vel_w = torch.tensor([[[0.8, 0.0, 0.0], [0.1, 0.0, 0.0]]])
++  sensor = MagicMock()
++  sensor.compute_first_contact.return_value = torch.tensor([[False, False]])
++  env = MagicMock()
++  env.step_dt = 0.02
++  env.extras = {"log": {}}
++  env.scene.__getitem__ = lambda _, name: {"robot": asset, "feet": sensor}[name]
++  asset_cfg = SceneEntityCfg("robot", site_ids=[0, 1])
++  cfg = RewardTermCfg(
++    func=touchdown_foot_velocity,
++    weight=-0.2,
++    params={"asset_cfg": asset_cfg},
++  )
++  reward = touchdown_foot_velocity(cfg=cfg, env=env)
++
++  # Prime the cache while both feet are in swing.
++  torch.testing.assert_close(
++    reward(env, sensor_name="feet", asset_cfg=asset_cfg), torch.tensor([0.0])
++  )
++  # Contact has stopped both sites, but the cached pre-contact speed remains.
++  asset.data.site_lin_vel_w = torch.zeros(1, 2, 3)
++  sensor.compute_first_contact.return_value = torch.tensor([[True, False]])
++  cost = reward(
++    env,
++    sensor_name="feet",
++    speed_threshold=0.2,
++    speed_scale=0.5,
++    asset_cfg=asset_cfg,
++  )
++
++  torch.testing.assert_close(cost, torch.tensor([1.44]))
++  assert env.extras["log"][
++    "Metrics/touchdown_foot_xy_speed_mean"
++  ].item() == pytest.approx(0.8)
++
++
++def test_touchdown_foot_velocity_threshold_bound_and_reset():
++  asset = MagicMock()
++  asset.data.site_lin_vel_w = torch.full((2, 4, 3), 100.0)
++  sensor = MagicMock()
++  sensor.compute_first_contact.return_value = torch.ones(2, 4, dtype=torch.bool)
++  env = MagicMock()
++  env.step_dt = 0.02
++  env.extras = {"log": {}}
++  env.scene.__getitem__ = lambda _, name: {"robot": asset, "feet": sensor}[name]
++  asset_cfg = SceneEntityCfg("robot", site_ids=[0, 1, 2, 3])
++  cfg = RewardTermCfg(
++    func=touchdown_foot_velocity,
++    weight=-0.2,
++    params={"asset_cfg": asset_cfg},
++  )
++  reward = touchdown_foot_velocity(cfg=cfg, env=env)
++  reward.previous_foot_velocity.fill_(100.0)
++
++  cost = reward(env, sensor_name="feet", asset_cfg=asset_cfg, max_penalty=25.0)
++  torch.testing.assert_close(cost, torch.full((2,), 25.0))
++
++  reward.reset(env_ids=torch.tensor([1]))
++  torch.testing.assert_close(
++    reward.previous_foot_velocity[1], torch.zeros_like(reward.previous_foot_velocity[1])
++  )
++
++
++def test_root_tilt_barrier_has_free_margin_and_is_bounded():
++  asset = MagicMock()
++  # Upright, 30 degrees, and 90 degrees of tilt.
++  asset.data.projected_gravity_b = torch.tensor(
++    [[0.0, 0.0, -1.0], [0.5, 0.0, -math.sqrt(0.75)], [1.0, 0.0, 0.0]]
++  )
++  env = MagicMock()
++  env.scene.__getitem__ = MagicMock(return_value=asset)
++
++  cost = root_tilt_barrier(
++    env,
++    free_angle=math.radians(15.0),
++    angle_scale=math.radians(15.0),
++    max_penalty=9.0,
++  )
++
++  torch.testing.assert_close(cost, torch.tensor([0.0, 1.0, 9.0]), atol=1e-5, rtol=0)
+diff --git a/tests/test_velocity_task.py b/tests/test_velocity_task.py
+index b5fca69..be5c488 100644
+--- a/tests/test_velocity_task.py
++++ b/tests/test_velocity_task.py
+@@ -1,11 +1,29 @@
+ """Tests specific to velocity tasks."""
+ 
++import math
++from dataclasses import asdict
++
+ import pytest
+ 
+-from mjlab.asset_zoo.robots import G1_ACTION_SCALE, GO1_ACTION_SCALE
++from mjlab.asset_zoo.robots import (
++  BIG_REDDOG_PLUS_ACTION_SCALE,
++  G1_ACTION_SCALE,
++  GO1_ACTION_SCALE,
++  LITTLE_WHITE_ACTION_SCALE,
++  LITTLE_WHITE_JOINT_NAMES,
++)
++from mjlab.envs.mdp import dr
+ from mjlab.envs.mdp.actions import JointPositionActionCfg
+-from mjlab.tasks.registry import list_tasks, load_env_cfg
++from mjlab.managers.scene_entity_config import SceneEntityCfg
++from mjlab.rl import RslRlOnPolicyRunnerCfg
++from mjlab.sensor import ContactSensorCfg
++from mjlab.tasks.registry import list_tasks, load_env_cfg, load_rl_cfg
++from mjlab.tasks.velocity import mdp
++from mjlab.tasks.velocity.config.big_reddog_plus.env_cfgs import (
++  big_reddog_plus_flat_env_cfg,
++)
+ from mjlab.tasks.velocity.mdp import UniformVelocityCommandCfg
++from mjlab.utils.noise import UniformNoiseCfg
+ 
+ 
+ @pytest.fixture(scope="module")
+@@ -26,6 +44,18 @@ def go1_velocity_task_ids(velocity_task_ids: list[str]) -> list[str]:
+   return [t for t in velocity_task_ids if "Go1" in t]
+ 
+ 
++@pytest.fixture(scope="module")
++def big_reddog_plus_velocity_task_ids(velocity_task_ids: list[str]) -> list[str]:
++  """Get all BigRedDog Plus velocity task IDs."""
++  return [t for t in velocity_task_ids if "BigRedDog-Plus" in t]
++
++
++@pytest.fixture(scope="module")
++def little_white_velocity_task_ids(velocity_task_ids: list[str]) -> list[str]:
++  """Get all Little White velocity task IDs."""
++  return [t for t in velocity_task_ids if "Little-White" in t]
++
++
+ @pytest.fixture(scope="module")
+ def rough_velocity_task_ids(velocity_task_ids: list[str]) -> list[str]:
+   """Get all rough terrain velocity task IDs."""
+@@ -197,3 +227,314 @@ def test_go1_velocity_has_correct_action_scale(
+     assert joint_pos_action.scale == GO1_ACTION_SCALE, (
+       f"Task {task_id} action scale mismatch, expected GO1_ACTION_SCALE"
+     )
++
++
++def test_big_reddog_plus_velocity_configuration(
++  big_reddog_plus_velocity_task_ids: list[str],
++) -> None:
++  """BigRedDog Plus task should retain its source control and history settings."""
++  assert big_reddog_plus_velocity_task_ids == ["Mjlab-Velocity-Flat-BigRedDog-Plus"]
++  cfg = load_env_cfg(big_reddog_plus_velocity_task_ids[0])
++  rl_cfg = load_rl_cfg(big_reddog_plus_velocity_task_ids[0])
++  assert isinstance(rl_cfg, RslRlOnPolicyRunnerCfg)
++
++  joint_pos_action = cfg.actions["joint_pos"]
++  assert isinstance(joint_pos_action, JointPositionActionCfg)
++  assert joint_pos_action.scale == BIG_REDDOG_PLUS_ACTION_SCALE
++  assert rl_cfg.clip_actions == 1.0
++  assert rl_cfg.actor.distribution_cfg == {
++    "class_name": "BetaDistribution",
++    "action_range": (-1.0, 1.0),
++  }
++  assert cfg.observations["actor"].history_length == 5
++
++  sensor_names = {sensor.name for sensor in cfg.scene.sensors or ()}
++  assert sensor_names == {
++    "feet_ground_contact",
++    "base_ground_contact",
++    "undesired_leg_ground_contact",
++  }
++  feet_ground_contact = next(
++    sensor for sensor in cfg.scene.sensors or () if sensor.name == "feet_ground_contact"
++  )
++  assert isinstance(feet_ground_contact, ContactSensorCfg)
++  assert feet_ground_contact.history_length == 4
++
++  friction_event = cfg.events["foot_friction"]
++  assert friction_event.params["ranges"] == (0.3, 1.5)
++  assert friction_event.params["shared_random"] is True
++
++  push_event = cfg.events["push_robot"]
++  assert push_event.interval_range_s == (5.0, 10.0)
++  assert push_event.params["velocity_range"] == {
++    "x": (-0.5, 0.5),
++    "y": (-0.5, 0.5),
++  }
++
++  link_mass_event = cfg.events["randomize_link_mass"]
++  assert link_mass_event.func is dr.pseudo_inertia
++  link_asset_cfg = link_mass_event.params["asset_cfg"]
++  assert isinstance(link_asset_cfg, SceneEntityCfg)
++  expected_link_names = tuple(
++    f"{leg}_{link}"
++    for leg in ("FL", "FR", "RL", "RR")
++    for link in ("hip_link", "thigh_link", "calf_link", "foot")
++  )
++  assert link_asset_cfg.body_names == expected_link_names
++  assert "base_link" not in expected_link_names
++  alpha_min, alpha_max = link_mass_event.params["alpha_range"]
++  assert math.exp(2.0 * alpha_min) == pytest.approx(0.8)
++  assert math.exp(2.0 * alpha_max) == pytest.approx(1.2)
++
++  # Profile E is the post-ablation default: strong tracking, bounded
++  # smoothness, delayed touchdown costs, and continuous high-friction control.
++  assert cfg.rewards["track_linear_velocity"].weight == 2.0
++  assert cfg.rewards["track_angular_velocity"].weight == 1.5
++  assert "action_acc_l2" not in cfg.rewards
++  assert cfg.rewards["action_smoothness"].weight == -0.0025
++  assert cfg.rewards["touchdown_impact"].weight == -0.001
++  assert cfg.rewards["touchdown_foot_velocity"].weight == -0.001
++  assert cfg.rewards["root_tilt_barrier"].weight == -0.001
++  assert cfg.rewards["feet_tangential_contact_force"].weight == -0.001
++  assert cfg.rewards["feet_air_time"].params["threshold"] == 0.35
++  assert set(cfg.curriculum) == {
++    "flat_orientation_l2",
++    "lin_vel_z_l2",
++    "ang_vel_xy_l2",
++    "joint_vel_l2",
++    "action_rate_l2",
++    "action_smoothness",
++    "touchdown_impact",
++    "touchdown_tangential_impact",
++    "touchdown_foot_velocity",
++    "feet_tangential_contact_force",
++    "root_tilt_barrier",
++    "push_robot",
++  }
++
++  cfg = big_reddog_plus_flat_env_cfg(reward_profile="d")
++
++  expected_reward_weights = {
++    "track_linear_velocity": 1.0,
++    "track_angular_velocity": 0.5,
++    "flat_orientation_l2": -5.0,
++    "lin_vel_z_l2": -2.0,
++    "joint_torques_l2": -2.5e-5,
++    "joint_vel_l2": -2.5e-4,
++    "ang_vel_xy_l2": -0.05,
++    "action_rate_l2": -0.01,
++    "action_smoothness": -0.005,
++    "feet_air_time": 0.5,
++    "touchdown_impact": -0.02,
++    "touchdown_tangential_impact": -0.02,
++    "undesired_leg_contacts": -1.0,
++  }
++  for name, weight in expected_reward_weights.items():
++    assert cfg.rewards[name].weight == weight
++  assert cfg.rewards["feet_air_time"].func is mdp.feet_air_time_at_touchdown
++  assert cfg.rewards["feet_air_time"].params["threshold"] == 0.35
++  assert cfg.rewards["action_smoothness"].func is mdp.action_smoothness
++  assert cfg.rewards["action_smoothness"].params["max_penalty"] == 25.0
++  assert "action_acc_l2" not in cfg.rewards
++  assert "soft_landing" not in cfg.rewards
++  assert "air_time_variance" not in cfg.rewards
++  assert "base_height_l2" not in cfg.rewards
++  assert "hip_deviation" not in cfg.rewards
++
++  expected_curricula = {
++    "ang_vel_xy_l2": [-0.05, -0.10, -0.15],
++    "joint_vel_l2": [-2.5e-4, -5.0e-4, -1.0e-3],
++    "action_rate_l2": [-0.01, -0.03, -0.05],
++    "action_smoothness": [-0.005, -0.015, -0.03],
++    "touchdown_impact": [-0.02, -0.10, -0.20],
++    "touchdown_tangential_impact": [-0.02, -0.10, -0.20],
++  }
++  assert cfg.curriculum.keys() == expected_curricula.keys()
++  for name, weights in expected_curricula.items():
++    stages = cfg.curriculum[name].params["stages"]
++    assert [stage["step"] for stage in stages] == [0, 12_000, 24_000]
++    assert [stage["weight"] for stage in stages] == weights
++
++  assert cfg.metrics.keys() == {
++    "mean_action_magnitude",
++    "action_saturation",
++    "mean_action_rate",
++    "mean_action_acc",
++    "max_root_tilt",
++    "diagonal_support",
++  }
++
++  twist_cmd = cfg.commands["twist"]
++  assert isinstance(twist_cmd, UniformVelocityCommandCfg)
++  assert twist_cmd.heading_command is False
++  assert twist_cmd.ranges.lin_vel_x == (-1.0, 1.0)
++  assert twist_cmd.ranges.lin_vel_y == (-0.5, 0.5)
++  assert twist_cmd.ranges.ang_vel_z == (-1.0, 1.0)
++
++
++def test_big_reddog_plus_reward_ablation_profiles() -> None:
++  profile_a = big_reddog_plus_flat_env_cfg(reward_profile="a")
++  assert profile_a.curriculum == {}
++  assert "action_acc_l2" in profile_a.rewards
++  assert "action_smoothness" not in profile_a.rewards
++  assert "soft_landing" in profile_a.rewards
++  assert "touchdown_impact" not in profile_a.rewards
++  assert profile_a.rewards["feet_air_time"].params["threshold"] == 0.5
++
++  profile_b = big_reddog_plus_flat_env_cfg(reward_profile="b")
++  assert "action_smoothness" in profile_b.rewards
++  assert "soft_landing" in profile_b.rewards
++  assert "touchdown_impact" not in profile_b.rewards
++  assert set(profile_b.curriculum) == {
++    "ang_vel_xy_l2",
++    "joint_vel_l2",
++    "action_rate_l2",
++    "action_smoothness",
++  }
++
++  profile_c = big_reddog_plus_flat_env_cfg(reward_profile="c")
++  assert "touchdown_impact" in profile_c.rewards
++  assert "touchdown_tangential_impact" in profile_c.rewards
++  assert "soft_landing" not in profile_c.rewards
++  assert profile_c.rewards["feet_air_time"].params["threshold"] == 0.5
++
++  profile_d = big_reddog_plus_flat_env_cfg(reward_profile="d")
++  assert profile_d.rewards["feet_air_time"].params["threshold"] == 0.35
++
++  profile_e = big_reddog_plus_flat_env_cfg(reward_profile="e")
++  assert profile_e.rewards["track_linear_velocity"].weight == 2.0
++  assert profile_e.rewards["track_angular_velocity"].weight == 1.5
++  assert profile_e.rewards["feet_tangential_contact_force"].func is (
++    mdp.feet_tangential_contact_force
++  )
++  assert profile_e.rewards["touchdown_foot_velocity"].func is (
++    mdp.touchdown_foot_velocity
++  )
++  assert profile_e.rewards["root_tilt_barrier"].func is mdp.root_tilt_barrier
++  assert profile_e.curriculum["flat_orientation_l2"].params["stages"] == [
++    {"step": 0, "weight": -2.0},
++    {"step": 12_000, "weight": -3.5},
++    {"step": 24_000, "weight": -5.0},
++  ]
++  assert profile_e.curriculum["touchdown_impact"].params["stages"] == [
++    {"step": 0, "weight": -0.001},
++    {"step": 12_000, "weight": -0.05},
++    {"step": 24_000, "weight": -0.2},
++  ]
++  assert profile_e.curriculum["touchdown_tangential_impact"].params["stages"] == [
++    {"step": 0, "weight": -0.001},
++    {"step": 12_000, "weight": -0.075},
++    {"step": 24_000, "weight": -0.3},
++  ]
++  assert profile_e.curriculum["touchdown_foot_velocity"].params["stages"] == [
++    {"step": 0, "weight": -0.001},
++    {"step": 12_000, "weight": -0.05},
++    {"step": 24_000, "weight": -0.2},
++  ]
++  assert profile_e.curriculum["feet_tangential_contact_force"].params["stages"] == [
++    {"step": 0, "weight": -0.001},
++    {"step": 12_000, "weight": -0.05},
++    {"step": 24_000, "weight": -0.25},
++  ]
++  assert profile_e.curriculum["root_tilt_barrier"].params["stages"] == [
++    {"step": 0, "weight": -0.001},
++    {"step": 12_000, "weight": -0.25},
++    {"step": 24_000, "weight": -1.0},
++  ]
++  assert profile_e.curriculum["push_robot"].params["stages"][-1] == {
++    "step": 24_000,
++    "interval_range_s": (3.0, 6.0),
++    "velocity_range": {"x": (-0.75, 0.75), "y": (-0.75, 0.75)},
++  }
++
++
++def test_little_white_velocity_configuration(
++  little_white_velocity_task_ids: list[str],
++) -> None:
++  """Little White should use five 45-value actor observation frames."""
++  assert little_white_velocity_task_ids == ["Mjlab-Velocity-Flat-Little-White"]
++  cfg = load_env_cfg(little_white_velocity_task_ids[0])
++  go1_cfg = load_env_cfg("Mjlab-Velocity-Flat-Unitree-Go1")
++
++  action = cfg.actions["joint_pos"]
++  assert isinstance(action, JointPositionActionCfg)
++  assert action.actuator_names == LITTLE_WHITE_JOINT_NAMES
++  assert action.scale == LITTLE_WHITE_ACTION_SCALE
++  assert action.preserve_order is True
++
++  actor_terms = cfg.observations["actor"].terms
++  assert tuple(actor_terms) == (
++    "base_ang_vel",
++    "projected_gravity",
++    "joint_pos",
++    "joint_vel",
++    "actions",
++    "command",
++  )
++  assert cfg.observations["actor"].history_length == 5
++  assert cfg.observations["actor"].flatten_history_dim is True
++  actor_term_dims = {
++    "base_ang_vel": 3,
++    "projected_gravity": 3,
++    "joint_pos": 12,
++    "joint_vel": 12,
++    "actions": 12,
++    "command": 3,
++  }
++  assert sum(actor_term_dims.values()) == 45
++  assert sum(actor_term_dims.values()) * cfg.observations["actor"].history_length == 225
++
++  # Linear velocity remains privileged critic information, without actor noise.
++  assert "base_lin_vel" in cfg.observations["critic"].terms
++  assert cfg.observations["critic"].history_length is None
++
++  joint_cfg = actor_terms["joint_pos"].params["asset_cfg"]
++  assert joint_cfg.joint_names == LITTLE_WHITE_JOINT_NAMES
++  assert joint_cfg.preserve_order is True
++  expected_noise = {
++    "base_ang_vel": (-0.5, 0.5),
++    "projected_gravity": (-0.1, 0.1),
++    "joint_pos": (-0.05, 0.05),
++    "joint_vel": (-1.5, 1.5),
++  }
++  for term_name, (n_min, n_max) in expected_noise.items():
++    noise = actor_terms[term_name].noise
++    assert isinstance(noise, UniformNoiseCfg)
++    assert noise.n_min == n_min
++    assert noise.n_max == n_max
++
++  assert cfg.rewards.keys() == go1_cfg.rewards.keys()
++  for reward_name, reward in cfg.rewards.items():
++    assert reward.func is go1_cfg.rewards[reward_name].func
++    assert reward.weight == go1_cfg.rewards[reward_name].weight
++
++  assert cfg.sim == go1_cfg.sim
++  assert cfg.commands == go1_cfg.commands
++  assert cfg.terminations == go1_cfg.terminations
++  assert cfg.curriculum == go1_cfg.curriculum
++  assert cfg.events.keys() == go1_cfg.events.keys()
++  for event_name, event in cfg.events.items():
++    assert event.func is go1_cfg.events[event_name].func
++    assert event.mode == go1_cfg.events[event_name].mode
++
++  little_white_rl_cfg = load_rl_cfg(little_white_velocity_task_ids[0])
++  go1_rl_cfg = load_rl_cfg("Mjlab-Velocity-Flat-Unitree-Go1")
++  assert little_white_rl_cfg.experiment_name == "little_white_velocity"
++  assert little_white_rl_cfg.max_iterations == 5000
++  little_white_rl_dict = asdict(little_white_rl_cfg)
++  go1_rl_dict = asdict(go1_rl_cfg)
++  for field_name in ("experiment_name", "max_iterations"):
++    little_white_rl_dict.pop(field_name)
++    go1_rl_dict.pop(field_name)
++  assert little_white_rl_dict == go1_rl_dict
++
++  sensors = {sensor.name: sensor for sensor in cfg.scene.sensors or ()}
++  assert set(sensors) == {"foot_height_scan", "feet_ground_contact"}
++  feet_contact = sensors["feet_ground_contact"]
++  assert isinstance(feet_contact, ContactSensorCfg)
++  assert feet_contact.primary.pattern == (
++    "FL_foot_collision",
++    "FR_foot_collision",
++    "RL_foot_collision",
++    "RR_foot_collision",
++  )

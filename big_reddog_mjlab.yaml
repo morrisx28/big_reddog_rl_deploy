@@ -1,0 +1,39 @@
+# Deploy config for the mjlab-trained BigRedDog Plus velocity policy.
+#
+# Hardware and operator settings only. Everything about the *policy* -- joint
+# order, default joint angles, action scale, observation term order, per-term
+# scales and history length -- is read from the ONNX metadata at load time, so
+# it cannot silently drift from what was trained. See big_reddog_mjlab.py.
+
+policy_path: 'pre_train/mjlab/2026-08-11_02-34-55_reward_e_seed47_staged_recovery_final5000/2026-08-11_02-34-55_reward_e_seed47_staged_recovery_final5000.onnx'
+
+dt: 0.005
+# Policy runs every 4 low-level steps: 0.005 * 4 = 50 Hz, matching training.
+control_decimation: 4
+
+kps: [40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40]
+kds: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+sit_angles: [0.0, 1.6, -2.8, 0.0, 1.6, -2.8, 0.0, -1.6, 2.8, 0.0, -1.6, 2.8]
+
+# Motor index -> joint, cross-checked against the ONNX metadata's joint_names.
+# The policy indexes joints in this order, so low_state.motor_state[i] feeds
+# policy slot i directly with no remap.
+joint_names: [
+  FL_hip_joint, FL_thigh_joint, FL_calf_joint,
+  FR_hip_joint, FR_thigh_joint, FR_calf_joint,
+  RL_hip_joint, RL_thigh_joint, RL_calf_joint,
+  RR_hip_joint, RR_thigh_joint, RR_calf_joint,
+]
+
+cmd_scale: [1.0, 1.0, 1.0]
+cmd_init: [0.0, 0.0, 0.0]
+
+# UniformVelocityCommandCfg ranges from training. GUITeleop only has one
+# symmetric linear limit, so the controller clamps per axis on top of it.
+lin_vel_x_range: [-1.0, 1.0]
+lin_vel_y_range: [-0.5, 0.5]
+ang_vel_z_range: [-1.0, 1.0]
+# Conservative teleop limits for the first runs; raise toward the ranges above.
+teleop_max_lin: 0.5
+teleop_max_ang: 0.5
